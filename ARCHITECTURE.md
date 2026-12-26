@@ -824,8 +824,8 @@ The engine fixes how many units go in a container (250) or a rack (50), not how 
 
 - **Air:** required airflow, the design ambient and the design temperature rise are the engine's (section 4). Speed through a fan is its share of that airflow over its blade disc. A fan's rotation and the density of its jet follow required over rated airflow.
 - **Liquid:** coolant temperature rise is the heat load over the makers' stated flow per unit (`ΔT = Q / (ρ · c · V̇)`, water at 997 kg/m³ and 4.18 kJ/kg·K), or the dry coolers' own rating point when a maker states no flow. Supply temperature is drawn at the design ambient, the lowest a dry cooler can reach.
-- **Thermal view:** only those temperatures are on the colour ramp. Parts the model gives no temperature are grey.
-- **Forecast clock:** the same `generateForecast` (section 13), run on the shortest horizon that reaches a year past the next halving. That horizon is local to `/farm` and is not saved with the projection settings.
+- **Thermal view:** only those temperatures are on the colour ramp, drawn matte under even light so a surface shows the colour of its temperature (undersides are a shade darker, for form). Parts the model gives no temperature are grey. Air leaving the dry coolers is their heat over their catalog airflow; a value above the ramp is drawn at its top and marked "off the scale" in the legend.
+- **Forecast clock:** the same `generateForecast` (section 13) with the saved projection settings. If their horizon ends before a year past the next halving it is extended to reach it, never shortened, so months shared with the Projections tab read the same. A target-price scenario keeps its horizon, because its price path depends on it. The extension is local to `/farm` and is not saved.
 
 ### Drawing conventions (not to scale)
 

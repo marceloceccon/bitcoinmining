@@ -46,10 +46,12 @@ function CameraRig({ layout, view, orbit, still, inset, onGrab }: RigProps) {
   useEffect(() => {
     const camera = controls.current;
     if (!camera) return;
-    const { size } = get();
+    const { size, invalidate } = get();
     const { position, target } = presetView(latest.current, view.preset, size.width / Math.max(1, size.height), FOV, { sides: inset.sides, bottom: inset.bottom });
     void camera.setLookAt(position[0], position[1], position[2], target[0], target[1], target[2], placed.current && !still);
     placed.current = true;
+    // A move without a transition raises no event, so when frames are drawn on demand this one has to be asked for.
+    invalidate();
   }, [view.preset, view.nonce, footprint, still, inset.sides, inset.bottom, get]);
   useEffect(() => {
     const camera = controls.current;
@@ -145,8 +147,8 @@ export default function FarmStage({ layout, mode, sun, elevation, still, low, la
       {thermal ? (
         <>
           <color attach="background" args={["#07060d"]} />
-          {/* Even light from above and no highlights: a surface shows the colour of its temperature, shaded only for form */}
-          <hemisphereLight args={["#ffffff", "#7a7a7a", Math.PI * 0.96]} />
+          {/* Even light and no highlights: a surface shows the colour of its temperature, with undersides a shade darker for form */}
+          <hemisphereLight args={["#ffffff", "#d0d0d0", Math.PI]} />
         </>
       ) : (
         <>
@@ -163,7 +165,7 @@ export default function FarmStage({ layout, mode, sun, elevation, still, low, la
         <circleGeometry args={[2600, 48]} />
         <meshStandardMaterial color={thermal ? THERMAL_NEUTRAL.dark : "#7d7964"} roughness={1} metalness={0} />
       </mesh>
-      <SiteScene layout={layout} model={model} palette={palette} still={still} labelHost={labels ? labelHost : undefined} highlight={highlight} coinRate={coinRate} particleBudget={low ? 2200 : 7000} glow />
+      <SiteScene layout={layout} model={model} palette={palette} still={still} labelHost={labels ? labelHost : undefined} highlight={highlight} coinRate={coinRate} particleBudget={low ? 2200 : 7000} glow={!thermal} />
     </TwinCanvas>
   );
 }

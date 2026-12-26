@@ -14,14 +14,20 @@ const TONE_DOT: Record<Label["tone"], string> = {
 };
 
 /**
- * The scene's labels as ordinary page elements over the canvas. The scene
- * moves each one to where its 3D point lands on screen (see SiteScene), in the
- * order given here. They repeat what the scene's description already says, so
+ * The scene's labels as ordinary page elements over the canvas: a leader line
+ * per label first, then the labels in the order given. The scene moves each
+ * one to where its 3D point lands on screen and keeps them off each other
+ * (see SiteScene). They repeat what the scene's description already says, so
  * they are hidden from assistive technology.
  */
 const SceneLabels = forwardRef<HTMLDivElement, { labels: Label[] }>(function SceneLabels({ labels }, ref) {
   return (
     <div ref={ref} aria-hidden className="pointer-events-none absolute inset-0 overflow-hidden">
+      <svg className="absolute inset-0 h-full w-full text-fg-2" aria-hidden>
+        {labels.map((label) => (
+          <line key={label.key} stroke="currentColor" strokeWidth={1} strokeOpacity={0.7} style={{ visibility: "hidden" }} />
+        ))}
+      </svg>
       {labels.map((label) => (
         <div
           key={label.key}

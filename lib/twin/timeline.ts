@@ -87,3 +87,20 @@ export function horizonThroughHalving(halvingDate: string, now: Date): ForecastP
   const months = (new Date(halvingDate).getTime() - now.getTime()) / (30.4375 * 86_400_000) + 12;
   return HORIZONS.find((horizon) => horizon >= months) ?? 72;
 }
+
+/**
+ * The horizon the twin's forecast clock plays: the one set in Projections,
+ * made longer only when it would stop short of the next halving, so a month
+ * shows the same figures here as it does there. A target-price scenario is
+ * left as set: its price path is drawn to the last month, so a longer horizon
+ * would change every month before it.
+ */
+export function clockHorizon(
+  params: Pick<ForecastParams, 'months' | 'btcPriceModel'>,
+  halvingDate: string | null | undefined,
+  now: Date,
+): ForecastParams['months'] {
+  if (!halvingDate || params.btcPriceModel === 'target') return params.months;
+  const reach = horizonThroughHalving(halvingDate, now);
+  return reach > params.months ? reach : params.months;
+}

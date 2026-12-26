@@ -8,7 +8,8 @@ import { fitView, padBounds, turnHalf } from '@/lib/twin/camera';
 import { heroView } from '@/lib/twin/capability';
 import { layoutSite } from '@/lib/twin/layout';
 import { daylight, dayOfYear, equationOfTime, midMonthDay, solarClock, solarDeclination, sunDirection, sunPosition } from '@/lib/twin/sun';
-import { buildTimeline, horizonThroughHalving } from '@/lib/twin/timeline';
+import { spreadLabels } from '@/lib/twin/labels';
+import { buildTimeline, clockHorizon, horizonThroughHalving } from '@/lib/twin/timeline';
 import type { SiteBounds, V3 } from '@/lib/twin/types';
 
 const EQUINOX = 80; // 21 March
@@ -180,6 +181,22 @@ describe('timeline', () => {
     expect(horizonThroughHalving('2040-01-01T00:00:00Z', from)).toBe(72);
   });
 
+  it('plays the horizon set in Projections, lengthened only to reach the halving', () => {
+    const from = new Date(Date.UTC(2026, 0, 1));
+    const date = '2028-04-15T00:00:00Z';
+    expect(clockHorizon({ months: 12, btcPriceModel: 'flat' }, date, from)).toBe(48);
+    expect(clockHorizon({ months: 72, btcPriceModel: 'growth' }, date, from)).toBe(72);
+    expect(clockHorizon({ months: 12, btcPriceModel: 'target' }, date, from)).toBe(12);
+    expect(clockHorizon({ months: 24, btcPriceModel: 'flat' }, undefined, from)).toBe(24);
+  });
+
+  it('a longer horizon leaves the earlier months as they were, except with a target price', () => {
+    const run = (model: 'flat' | 'growth' | 'target', span: 12 | 48) =>
+      generateForecast(config, { ...DEFAULT_FORECAST_PARAMS, btcPriceModel: model, annualGrowthPercent: 20, finalBtcPrice: 250_000, months: span }, FALLBACK_MARKET, now).periods;
+    for (const model of ['flat', 'growth'] as const) expect(run(model, 48).slice(0, 12)).toEqual(run(model, 12));
+    expect(run('target', 48)[11].btcPrice).not.toBeCloseTo(run('target', 12)[11].btcPrice, 0);
+  });
+
   it('handles an empty forecast', () => {
     expect(buildTimeline({ ...forecast, periods: [] })).toMatchObject({ frames: [], halvingIndex: null, paybackIndex: null, firstBtcMined: 0 });
   });
@@ -201,5 +218,31 @@ describe('heroView', () => {
     expect(heroView({ ...base, choice: 'schematic' }).show3d).toBe(false);
     expect(heroView({ ...base, reducedMotion: true, choice: '3d' })).toEqual({ show3d: true, canSwitch: true, still: true });
     expect(heroView({ ...base, support: 'none', choice: '3d' })).toEqual({ show3d: false, canSwitch: false, still: false });
+  });
+});
+
+describe('labels', () => {
+  const box = (x: number, y: number, visible = true) => ({ x, y, width: 100, height: 20, visible });
+  const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }) => Math.abs(a.x - b.x) < 100 && Math.abs(a.y - b.y) < 20;
+
+  it('leaves labels that are clear of each other where they are', () => {
+    expect(spreadLabels([box(0, 0), box(200, 0), box(0, 40)])).toEqual([0, 0, 0]);
+  });
+
+  it('slides a later label the short way out and keeps the first in place', () => {
+    expect(spreadLabels([box(0, 0), box(30, 6)], 4)).toEqual([0, 18]);
+    expect(spreadLabels([box(0, 0), box(30, -6)], 4)).toEqual([0, -18]);
+  });
+
+  it('ends with no two visible labels overlapping, even in a pile', () => {
+    const boxes = [box(0, 0), box(10, 4), box(20, -3), box(-15, 9), box(5, 1), box(300, 0)];
+    const offsets = spreadLabels(boxes);
+    const placed = boxes.map((item, index) => ({ x: item.x, y: item.y + offsets[index] }));
+    for (let a = 0; a < placed.length; a += 1) for (let b = a + 1; b < placed.length; b += 1) expect(overlaps(placed[a], placed[b])).toBe(false);
+    expect(offsets[5]).toBe(0);
+  });
+
+  it('gives hidden labels no room', () => {
+    expect(spreadLabels([box(0, 0, false), box(0, 0)])).toEqual([0, 0]);
   });
 });

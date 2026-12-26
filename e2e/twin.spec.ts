@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
 // The 3D twin: the homepage hero and the full-screen /farm route. WebGL runs on
@@ -27,6 +28,32 @@ async function withoutWebgl(page: Page) {
       const type = String(args[0]);
       return type.includes('webgl') ? null : original.apply(this, args);
     } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+}
+
+/**
+ * Makes the software renderer report itself as a graphics card, so the paths
+ * reserved for real hardware run here too: the hero's own upgrade to 3D, moving
+ * frames, shadows and the orbit. It proves they work, not how fast they are.
+ */
+async function asGraphicsCard(page: Page) {
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, name: number) {
+      // UNMASKED_RENDERER_WEBGL and RENDERER
+      return name === 0x9246 || name === 0x1f01 ? 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060, OpenGL 4.6)' : original.call(this, name);
+    } as typeof WebGL2RenderingContext.prototype.getParameter;
+  });
+}
+
+/** Adds up the page's layout shifts from the first paint on (read with `window.__shift`). */
+async function watchLayoutShift(page: Page) {
+  await page.addInitScript(() => {
+    const state = window as unknown as { __shift: number };
+    state.__shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) state.__shift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
   });
 }
 
@@ -140,6 +167,56 @@ test('/farm without WebGL falls back to the schematic and keeps the checks', asy
   expect(errors).toEqual([]);
 });
 
+test.describe('with a graphics card', () => {
+  test('homepage hero becomes 3D by itself on a wide screen and moves nothing on the page', async ({ page, isMobile }) => {
+    const errors = collectErrors(page);
+    await asGraphicsCard(page);
+    await watchLayoutShift(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const twin = page.getByTestId('hero-twin');
+    if (isMobile) {
+      // Small screens keep the schematic unless 3D is asked for
+      await page.waitForTimeout(4000);
+      await expect(twin).toHaveCount(0);
+      await expect(page.getByRole('img', { name: /^Farm schematic/ })).toBeVisible();
+    } else {
+      await expect(twin).toHaveAttribute('role', 'img', { timeout: 30_000 });
+      await expect(page.getByText('Live farm · to scale')).toBeVisible();
+      // The schematic under it leaves the page once the 3D view has faded in
+      await expect(page.getByRole('img', { name: /^Farm schematic/ })).toHaveCount(0);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+      expect(serious.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    }
+    expect(await page.evaluate(() => (window as unknown as { __shift: number }).__shift)).toBeLessThan(0.02);
+    expect(errors).toEqual([]);
+  });
+
+  test('/farm keeps moving: the orbit turns the picture until it is switched off', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'small screens get the held frame');
+    const errors = collectErrors(page);
+    await asGraphicsCard(page);
+    await page.goto('/farm?t=15.5');
+    const canvas = page.getByTestId('farm-canvas').locator('canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    const orbit = page.getByRole('button', { name: 'Orbit' });
+    await expect(orbit).toBeEnabled();
+    await expect(orbit).toHaveAttribute('aria-pressed', 'true');
+    await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 30_000 });
+    const before = await canvas.screenshot();
+    await page.waitForTimeout(1500);
+    expect((await canvas.screenshot()).equals(before)).toBe(false);
+    // Shadows are switched with the view: both ways must rebuild the scene without an error
+    const views = page.getByRole('group', { name: 'View' });
+    await views.getByRole('button', { name: 'Thermal' }).click();
+    await expect(page.getByText('Design-day temperatures')).toBeVisible();
+    await views.getByRole('button', { name: 'Site', exact: true }).click();
+    await page.waitForTimeout(800);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe('reduced motion', () => {
   test.use({ contextOptions: { reducedMotion: 'reduce' } });
 
@@ -149,6 +226,36 @@ test.describe('reduced motion', () => {
     await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('button', { name: 'Orbit' })).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Play a day' })).toHaveAttribute('aria-pressed', 'false');
+    expect(errors).toEqual([]);
+  });
+
+  test('/farm redraws the held frame for a camera position, a drag and a view', async ({ page, isMobile }) => {
+    const errors = collectErrors(page);
+    await page.goto('/farm?t=12');
+    const canvas = page.getByTestId('farm-canvas').locator('canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    let last = await canvas.screenshot();
+    const changed = async () => {
+      await page.waitForTimeout(1200);
+      const next = await canvas.screenshot();
+      const moved = !next.equals(last);
+      last = next;
+      return moved;
+    };
+    await page.getByRole('group', { name: 'Camera position' }).getByRole('button', { name: 'Plan' }).click();
+    expect(await changed(), 'camera position').toBe(true);
+    if (!isMobile) {
+      const box = (await canvas.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.45);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 140, box.y + box.height * 0.4, { steps: 8 });
+      await page.mouse.up();
+      expect(await changed(), 'drag').toBe(true);
+    }
+    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Thermal' }).click();
+    expect(await changed(), 'view').toBe(true);
     expect(errors).toEqual([]);
   });
 });

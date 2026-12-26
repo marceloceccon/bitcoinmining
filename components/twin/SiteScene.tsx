@@ -24,6 +24,7 @@ import {
   Vector3,
 } from "three";
 import { minerSlotPosition } from "@/lib/twin/layout";
+import { spreadLabels, type LabelBox } from "@/lib/twin/labels";
 import { buildSceneModel, type Box, type BoxRole, type Cylinder, type Label, type Rotor, type SceneModel } from "@/lib/twin/scene";
 import type { MinerGrid, Placed, Run, SiteLayout, V3 } from "@/lib/twin/types";
 import type { Palette } from "./palette";
@@ -394,23 +395,53 @@ function runBoxes(runs: Run[], width: number): Box[] {
 
 // ---- Labels
 
-/** Moves the page elements of SceneLabels to where their 3D points land on screen, every drawn frame. */
-function LabelTracker({ labels, host }: { labels: Label[]; host: RefObject<HTMLDivElement | null> }) {
-  const anchor = useRef<Group>(null);
+/**
+ * Moves the page elements of SceneLabels to where their 3D points land on
+ * screen, every drawn frame: each label, slid clear of the others, and the
+ * leader line from it to the thing it names.
+ */
+function LabelTracker({ labels, host, still }: { labels: Label[]; host: RefObject<HTMLDivElement | null>; still: boolean }) {
+  const origin = useRef<Group>(null);
+  const shifts = useRef<number[]>([]);
+  const boxes = useRef<LabelBox[]>([]);
   useFrame(({ camera, size }) => {
-    const chips = host.current?.children;
-    const origin = anchor.current;
-    if (!chips || !origin) return;
-    for (let index = 0; index < labels.length && index < chips.length; index += 1) {
-      const chip = chips[index] as HTMLElement;
-      const [x, y, z] = labels[index].position;
-      origin.localToWorld(P.set(x, y, z)).project(camera);
-      const inView = P.z > -1 && P.z < 1;
-      chip.style.visibility = inView ? "visible" : "hidden";
-      if (inView) chip.style.transform = `translate3d(${((P.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((-P.y * 0.5 + 0.5) * size.height).toFixed(1)}px, 0) translate(-50%, -50%)`;
-    }
+    const root = host.current;
+    const group = origin.current;
+    // SceneLabels holds the leader lines first, then one element per label
+    const leaders = root?.firstElementChild?.children;
+    if (!root || !group || !leaders || root.children.length !== labels.length + 1) return;
+    const screen = (point: V3) => {
+      group.localToWorld(P.set(point[0], point[1], point[2])).project(camera);
+      return { x: (P.x * 0.5 + 0.5) * size.width, y: (-P.y * 0.5 + 0.5) * size.height, visible: P.z > -1 && P.z < 1 };
+    };
+    // Read every size before writing any position: one layout pass at most
+    boxes.current = labels.map((label, index) => {
+      const chip = root.children[index + 1] as HTMLElement;
+      return { ...screen(label.position), width: chip.offsetWidth, height: chip.offsetHeight };
+    });
+    const wanted = spreadLabels(boxes.current);
+    labels.forEach((label, index) => {
+      const chip = root.children[index + 1] as HTMLElement;
+      const line = leaders[index] as SVGLineElement;
+      const box = boxes.current[index];
+      // Ease to the new place while the picture moves; a held frame gets it at once
+      const from = shifts.current[index];
+      const shift = still || from === undefined || Math.abs(wanted[index] - from) < 0.5 ? wanted[index] : from + (wanted[index] - from) * 0.18;
+      shifts.current[index] = shift;
+      chip.style.visibility = box.visible ? "visible" : "hidden";
+      if (box.visible) chip.style.transform = `translate3d(${box.x.toFixed(1)}px, ${(box.y + shift).toFixed(1)}px, 0) translate(-50%, -50%)`;
+      const end = label.anchor && box.visible ? screen(label.anchor) : null;
+      line.style.visibility = end?.visible ? "visible" : "hidden";
+      if (end?.visible) {
+        line.setAttribute("x1", end.x.toFixed(1));
+        line.setAttribute("y1", end.y.toFixed(1));
+        line.setAttribute("x2", box.x.toFixed(1));
+        line.setAttribute("y2", (box.y + shift).toFixed(1));
+      }
+    });
+    shifts.current.length = labels.length;
   });
-  return <group ref={anchor} />;
+  return <group ref={origin} />;
 }
 
 // ---- The scene
@@ -437,9 +468,7 @@ export interface SiteSceneProps {
   palette: Palette;
   /** Hold one frame: fans and flows are drawn but do not move */
   still?: boolean;
-  /** Half a turn about the vertical axis: a site south of the equator, whose front faces north */
-  flipped?: boolean;
-  /** The SceneLabels element to keep in step with the camera; without it no labels or leader lines are drawn */
+  /** The SceneLabels element to keep in step with the camera; without it the scene has no labels */
   labelHost?: RefObject<HTMLDivElement | null>;
   /** Keys of the objects a finding points at */
   highlight?: readonly string[];
@@ -454,7 +483,7 @@ export interface SiteSceneProps {
  * The farm, drawn from a site layout. It owns no camera, light or sky, so the
  * homepage hero and the full-screen farm can each bring their own.
  */
-export default function SiteScene({ layout, model: given, palette, still = false, flipped = false, labelHost, highlight, coinRate = 1, particleBudget = 2600, glow = false }: SiteSceneProps) {
+export default function SiteScene({ layout, model: given, palette, still = false, labelHost, highlight, coinRate = 1, particleBudget = 2600, glow = false }: SiteSceneProps) {
   const model = useMemo(() => given ?? buildSceneModel(layout), [given, layout]);
   // A self-lit palette (thermal view) is drawn matte, so a surface shows the colour its temperature maps to.
   const matte = palette.glow > 0.5;
@@ -523,7 +552,6 @@ export default function SiteScene({ layout, model: given, palette, still = false
       wires: pathPositions(model.wires),
       rails: pathPositions([ring(fh), ring(fh * 0.5)]),
       grid: pathPositions(grid),
-      leaders: pathPositions(model.labels.flatMap((label) => (label.anchor ? [[label.anchor, label.position]] : []))),
     };
   }, [model, fence, span]);
 
@@ -543,7 +571,7 @@ export default function SiteScene({ layout, model: given, palette, still = false
   const figure = layout.scaleFigure.center;
 
   return (
-    <group rotation-y={flipped ? Math.PI : 0}>
+    <group>
       {/* The pad the site stands on, and the ground under the solar field */}
       <mesh position={[fence.center[0], -0.06, fence.center[2]]} receiveShadow>
         <boxGeometry args={[fence.size[0], 0.12, fence.size[2]]} />
@@ -591,8 +619,7 @@ export default function SiteScene({ layout, model: given, palette, still = false
 
       <Particles emitters={model.emitters} palette={palette} budget={particleBudget} still={still} coinRate={coinRate} sizeScale={Math.min(5, Math.max(1, span / 45))} glow={glow} />
 
-      {labelHost && <Segments positions={lines.leaders} color={palette.edge} opacity={0.6} renderOrder={6} />}
-      {labelHost && <LabelTracker labels={model.labels} host={labelHost} />}
+      {labelHost && <LabelTracker labels={model.labels} host={labelHost} still={still} />}
     </group>
   );
 }

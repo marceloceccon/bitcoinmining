@@ -5,7 +5,8 @@
  * Layout frame: x runs along the site from the grid connection to the heat
  * rejection, y is up, and +z is the front: the side that faces the equator
  * (south in the northern hemisphere), where the sun and the default camera
- * are. The scene turns the whole site half a turn for southern sites.
+ * are. The site is never turned: for a southern site the scene turns the sun's
+ * compass direction half round instead, which is the same geometry.
  */
 
 export type V3 = readonly [number, number, number];

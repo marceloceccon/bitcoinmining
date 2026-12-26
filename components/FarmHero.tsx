@@ -130,7 +130,8 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
 
   return (
     <div className="panel p-3">
-      <div className="flex items-center justify-between gap-3 px-1 pb-1">
+      {/* A fixed height where the view switch can appear, so its arrival after load moves nothing */}
+      <div className="flex items-center justify-between gap-3 px-1 pb-1 lg:h-8">
         <span className="label">{twinOnScreen ? "Live farm · to scale" : "Live farm schematic"}</span>
         <div className="flex items-center gap-3">
           {report && (

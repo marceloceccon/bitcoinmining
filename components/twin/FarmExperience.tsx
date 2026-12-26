@@ -4,7 +4,7 @@ import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } fro
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { ArrowLeft, MapPin, Pause, Play } from "lucide-react";
-import type { InfrastructureType, LocationData } from "@/types";
+import type { ForecastParams, InfrastructureType, LocationData } from "@/types";
 import { useCalculation, useForecast, useMiners } from "@/lib/apiClient";
 import { useForecastStore } from "@/lib/forecastStore";
 import { PRESETS } from "@/lib/presets";
@@ -14,7 +14,7 @@ import { detectWebgl, type WebglSupport } from "@/lib/twin/capability";
 import { describeSite } from "@/lib/twin/describe";
 import { layoutSite } from "@/lib/twin/layout";
 import { daylight, dayOfYear, midMonthDay, solarClock, sunDirection, sunPosition } from "@/lib/twin/sun";
-import { buildTimeline, horizonThroughHalving } from "@/lib/twin/timeline";
+import { buildTimeline, clockHorizon } from "@/lib/twin/timeline";
 import type { SiteLayout } from "@/lib/twin/types";
 import { useRestoreFarm } from "@/lib/useRestoreFarm";
 import { cn, formatHashRate, formatNumber, formatPower, formatUsd } from "@/lib/utils";
@@ -101,7 +101,10 @@ function ThermalLegend({ layout }: { layout: SiteLayout }) {
   const streams = thermalStreams(layout.flows);
   const marks: { label: string; at: number }[] = [{ label: "Intake", at: streams.intake }];
   if (layout.flows.airHeatKw > 0) marks.push({ label: "Exhaust", at: streams.exhaust });
-  if (layout.flows.liquidHeatKw > 0) marks.push({ label: "Coolant return", at: streams.ret });
+  if (layout.flows.liquidHeatKw > 0) {
+    marks.push({ label: "Coolant return", at: streams.ret });
+    marks.push({ label: "Dry-cooler air", at: streams.plume });
+  }
   return (
     <div className="panel w-full max-w-md space-y-1.5 px-3 py-2">
       <div className="flex justify-between font-mono text-[11px] tabular-nums text-fg-2">
@@ -111,11 +114,11 @@ function ThermalLegend({ layout }: { layout: SiteLayout }) {
       </div>
       <div className="relative h-2.5 rounded-sm" style={{ background: THERMAL_GRADIENT }}>
         {marks.map((mark) => (
-          <span key={mark.label} className="absolute top-[-3px] h-4 w-px bg-fg" style={{ left: `${((mark.at - min) / (max - min)) * 100}%` }} />
+          <span key={mark.label} className="absolute top-[-3px] h-4 w-px bg-fg" style={{ left: `${Math.min(100, Math.max(0, ((mark.at - min) / (max - min)) * 100))}%` }} />
         ))}
       </div>
       <p className="font-mono text-[11px] leading-snug text-fg-2">
-        {marks.map((mark) => `${mark.label} ${formatNumber(mark.at, 1)} °C`).join(" · ")}. Grey parts have no temperature in the model.
+        {marks.map((mark) => `${mark.label} ${formatNumber(mark.at, 1)} °C${mark.at > max ? " (off the scale)" : ""}`).join(" · ")}. Grey parts have no temperature in the model.
       </p>
     </div>
   );
@@ -223,12 +226,17 @@ export default function FarmExperience() {
     return () => clearInterval(timer);
   }, [sunPlaying]);
 
-  // ---- Forecast clock: the calculator's own projection, run far enough to pass the next halving.
+  // ---- Forecast clock: the calculator's own projection. When its horizon stops short of the next halving it is
+  // extended to pass it, never shortened, so every month it shares with the Projections tab reads the same.
+  // A target-price scenario reaches its price in the last month, so its horizon is left as the user set it.
   // The longer horizon stays local to this page: the saved projection settings are not touched.
   const params = useForecastStore((state) => state.params);
   const { data: base } = useForecast(config, params);
   const halvingDate = base?.assumptions.nextHalving.estimatedDate;
-  const months = useMemo(() => (halvingDate ? horizonThroughHalving(halvingDate, new Date()) : params.months), [halvingDate, params.months]);
+  const months = useMemo(
+    () => clockHorizon({ months: params.months, btcPriceModel: params.btcPriceModel }, halvingDate, new Date()),
+    [halvingDate, params.months, params.btcPriceModel],
+  );
   const throughHalving = useMemo(() => (months === params.months ? params : { ...params, months }), [params, months]);
   const { data: forecast } = useForecast(config, throughHalving);
   const timeline = useMemo(() => (forecast ? buildTimeline(forecast) : null), [forecast]);
@@ -441,8 +449,11 @@ export default function FarmExperience() {
                   </>
                 ) : (
                   <>
-                    {lastStep} months, through the halving
-                    {timeline.halvingIndex !== null ? ` in ${timeline.frames[timeline.halvingIndex].label}` : ""}.{" "}
+                    {lastStep} months
+                    {timeline.halvingIndex !== null
+                      ? `, through the halving in ${timeline.frames[timeline.halvingIndex].label}`
+                      : ", ending before the next halving (the target-price scenario keeps the horizon set in Projections)"}
+                    .{" "}
                     {timeline.paybackIndex !== null ? `Pays back in ${timeline.frames[timeline.paybackIndex].label}.` : "Does not pay back within it."} Orange dots over the housing are bitcoin mined: they thin
                     as the monthly yield falls.
                   </>
