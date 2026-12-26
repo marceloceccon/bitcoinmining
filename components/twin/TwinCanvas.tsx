@@ -2,7 +2,15 @@
 
 import { Component, type ReactNode, useEffect, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { ACESFilmicToneMapping, NoToneMapping } from "three";
+import { ACESFilmicToneMapping, NoToneMapping, setConsoleFunction } from "three";
+
+// react-three-fiber 9 still builds a THREE.Clock, which three r183+ reports as
+// deprecated on every start. Nothing in this code can act on it, so that one
+// message is dropped; everything else three says reaches the console unchanged.
+setConsoleFunction((type, message, ...params) => {
+  if (type === "warn" && typeof message === "string" && message.startsWith("THREE.Clock: This module has been deprecated")) return;
+  console[type](message, ...params);
+});
 
 interface TwinCanvasProps {
   children: ReactNode;
@@ -105,7 +113,7 @@ export default function TwinCanvas({
         <Canvas
           frameloop={still ? "demand" : visible ? "always" : "never"}
           dpr={[1, maxDpr]}
-          shadows={shadows}
+          shadows={shadows ? "percentage" : false}
           flat={!filmic}
           gl={{
             antialias: true,

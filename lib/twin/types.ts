@@ -205,6 +205,10 @@ export interface SiteFlows {
   coolantM3h: readonly [number, number] | null;
   /** Coolant temperature rise at those flows, K [at max flow, at min flow] */
   coolantDeltaT: readonly [number, number] | null;
+  /** Water temperature range the selected dry coolers are rated at, K; null without dry coolers */
+  ratedCoolantDeltaT: number | null;
+  /** Rise of the air through the dry coolers at their catalog airflow, K; null without dry coolers */
+  coolerAirDeltaT: number | null;
   powerKw: number;
   kva: number;
   /** Required over installed kVA; null without a transformer */

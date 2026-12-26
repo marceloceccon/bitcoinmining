@@ -705,10 +705,10 @@ export function layoutSite(config: FarmConfig, report: FarmReport): SiteLayout {
   }
 
   // ---- Extents, scale figure, fence, solar
-  const frontEdge = Math.max(blockDepth / 2, 2);
   const scaleFigure: Placed = {
     key: 'scale-figure',
-    center: [-1.2, SCALE_FIGURE_HEIGHT / 2, frontEdge + 1.6],
+    // Beside the switchboard: clear of the exhaust jets, which leave towards the front and the back
+    center: [SWITCHBOARD_X + 0.9, SCALE_FIGURE_HEIGHT / 2, 1.5],
     size: [0.5, SCALE_FIGURE_HEIGHT, 0.3],
     yaw: 0,
   };

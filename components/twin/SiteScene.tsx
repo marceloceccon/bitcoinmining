@@ -1,0 +1,600 @@
+"use client";
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { useFrame, useThree } from "@react-three/fiber";
+import { Html } from "@react-three/drei";
+import {
+  BoxGeometry,
+  BufferGeometry,
+  CanvasTexture,
+  CapsuleGeometry,
+  Color,
+  CylinderGeometry,
+  DoubleSide,
+  Euler,
+  Float32BufferAttribute,
+  type InstancedMesh,
+  type LineSegments,
+  Matrix4,
+  MeshStandardMaterial,
+  Quaternion,
+  SphereGeometry,
+  SRGBColorSpace,
+  TorusGeometry,
+  Vector3,
+} from "three";
+import { minerSlotPosition } from "@/lib/twin/layout";
+import { buildSceneModel, type Box, type BoxRole, type Cylinder, type Label, type Rotor } from "@/lib/twin/scene";
+import type { MinerGrid, Placed, Run, SiteLayout, V3 } from "@/lib/twin/types";
+import { cn } from "@/lib/utils";
+import type { Palette } from "./palette";
+import Particles from "./Particles";
+
+// ---- Shared geometry, all one unit in size and scaled per instance
+
+const UNIT_BOX = new BoxGeometry(1, 1, 1);
+const UNIT_CYLINDER = new CylinderGeometry(1, 1, 1, 14).translate(0, 0.5, 0);
+const SHROUD = new TorusGeometry(0.5, 0.03, 6, 36);
+const FIGURE_BODY = new CapsuleGeometry(0.16, 1.15, 4, 10);
+const FIGURE_HEAD = new SphereGeometry(0.13, 12, 10);
+const X_AXIS = new Vector3(1, 0, 0);
+const Y_AXIS = new Vector3(0, 1, 0);
+const Z_AXIS = new Vector3(0, 0, 1);
+
+/** A five-blade rotor one unit across, facing +z. */
+function rotorGeometry(blades = 5): BufferGeometry {
+  const positions: number[] = [];
+  const hub = 0.11;
+  const tip = 0.47;
+  for (let blade = 0; blade < blades; blade += 1) {
+    const angle = (blade / blades) * Math.PI * 2;
+    const at = (radius: number, offset: number) => [Math.cos(angle + offset) * radius, Math.sin(angle + offset) * radius, 0];
+    const [a, b, c, d] = [at(hub, -0.4), at(hub, 0.4), at(tip, 0.42), at(tip, -0.06)];
+    positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+  }
+  const sides = 12;
+  for (let i = 0; i < sides; i += 1) {
+    const a0 = (i / sides) * Math.PI * 2;
+    const a1 = ((i + 1) / sides) * Math.PI * 2;
+    positions.push(0, 0, 0, Math.cos(a0) * hub * 1.3, Math.sin(a0) * hub * 1.3, 0, Math.cos(a1) * hub * 1.3, Math.sin(a1) * hub * 1.3, 0);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+  geometry.computeVertexNormals();
+  return geometry;
+}
+const ROTOR = rotorGeometry();
+
+// Scratch objects, reused so that writing thousands of instances allocates nothing
+const M = new Matrix4();
+const Q = new Quaternion();
+const Q2 = new Quaternion();
+const E = new Euler();
+const P = new Vector3();
+const S = new Vector3();
+const C = new Color();
+
+/** Local-to-world matrix of a box: scale, then pitch about its own x, then yaw. */
+function boxMatrix(box: Box, out: Matrix4): Matrix4 {
+  E.set(box.pitch ?? 0, box.yaw, 0, "YXZ");
+  return out.compose(P.set(box.center[0], box.center[1], box.center[2]), Q.setFromEuler(E), S.set(box.size[0], box.size[1], box.size[2]));
+}
+
+// ---- Instanced boxes
+
+interface BoxesProps {
+  boxes: Box[];
+  /** One colour for all, or one per box */
+  colors: string | string[];
+  warn: string;
+  opacity?: number;
+  roughness?: number;
+  metalness?: number;
+  cast?: boolean;
+  receive?: boolean;
+  renderOrder?: number;
+}
+
+function Boxes({ boxes, colors, warn, opacity = 1, roughness = 0.78, metalness = 0.12, cast = true, receive = true, renderOrder = 0 }: BoxesProps) {
+  const ref = useRef<InstancedMesh>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    boxes.forEach((box, index) => {
+      mesh.setMatrixAt(index, boxMatrix(box, M));
+      mesh.setColorAt(index, C.set(box.warn ? warn : typeof colors === "string" ? colors : colors[index]));
+    });
+    mesh.instanceMatrix.needsUpdate = true;
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [boxes, colors, warn, invalidate]);
+  if (boxes.length === 0) return null;
+  const solid = opacity >= 1;
+  return (
+    <instancedMesh key={boxes.length} ref={ref} args={[UNIT_BOX, undefined, boxes.length]} castShadow={cast && solid} receiveShadow={receive} renderOrder={renderOrder}>
+      <meshStandardMaterial roughness={roughness} metalness={metalness} transparent={!solid} opacity={opacity} depthWrite={solid} />
+    </instancedMesh>
+  );
+}
+
+// ---- Miners
+
+/** The end of a miner as a small picture: two stacked fan grilles, or two coolant ports. */
+function endTexture(liquid: boolean, face: string, accent: string): CanvasTexture {
+  const canvas = document.createElement("canvas");
+  canvas.width = 64;
+  canvas.height = 96;
+  const ctx = canvas.getContext("2d");
+  if (ctx) {
+    ctx.fillStyle = face;
+    ctx.fillRect(0, 0, 64, 96);
+    ctx.strokeStyle = accent;
+    ctx.fillStyle = accent;
+    if (liquid) {
+      ctx.lineWidth = 3;
+      ctx.strokeRect(6, 8, 52, 80);
+      for (const y of [34, 62]) {
+        ctx.beginPath();
+        ctx.arc(32, y, 8, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      for (const y of [25, 71]) {
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(32, y, 19, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.lineWidth = 2;
+        for (let spoke = 0; spoke < 4; spoke += 1) {
+          const angle = (spoke / 4) * Math.PI * 2 + 0.4;
+          ctx.beginPath();
+          ctx.moveTo(32, y);
+          ctx.lineTo(32 + Math.cos(angle) * 19, y + Math.sin(angle) * 19);
+          ctx.stroke();
+        }
+        ctx.beginPath();
+        ctx.arc(32, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+  }
+  const texture = new CanvasTexture(canvas);
+  texture.colorSpace = SRGBColorSpace;
+  texture.anisotropy = 4;
+  return texture;
+}
+
+interface MinersProps {
+  grids: MinerGrid[];
+  body: string;
+  /** Colour of the two ends; omit for a plain block (miners that do not fit) */
+  face?: string;
+  liquid?: boolean;
+}
+
+function Miners({ grids, body, face, liquid = false }: MinersProps) {
+  const ref = useRef<InstancedMesh>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  const count = grids.reduce((total, grid) => total + grid.count, 0);
+  const texture = useMemo(() => (face ? endTexture(liquid, face, body) : null), [face, liquid, body]);
+  const materials = useMemo(() => {
+    const side = new MeshStandardMaterial({ color: body, roughness: 0.55, metalness: 0.4 });
+    const end = new MeshStandardMaterial({ color: texture ? "#ffffff" : body, map: texture, roughness: 0.7, metalness: 0.1 });
+    // Box faces in order: +x, -x, +y, -y, +z (exhaust), -z (intake)
+    return [side, side, side, side, end, end];
+  }, [body, texture]);
+  useEffect(() => () => texture?.dispose(), [texture]);
+  useEffect(
+    () => () => {
+      materials[0].dispose();
+      materials[4].dispose();
+    },
+    [materials],
+  );
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    let index = 0;
+    for (const grid of grids) {
+      Q.setFromAxisAngle(Y_AXIS, grid.yaw);
+      S.set(grid.dims.width, grid.dims.height, grid.dims.length);
+      for (let slot = 0; slot < grid.count; slot += 1) {
+        const [x, y, z] = minerSlotPosition(grid, slot);
+        mesh.setMatrixAt(index, M.compose(P.set(x, y, z), Q, S));
+        index += 1;
+      }
+    }
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [grids, invalidate]);
+  if (count === 0) return null;
+  return <instancedMesh key={count} ref={ref} args={[UNIT_BOX, undefined, count]} material={materials} castShadow receiveShadow />;
+}
+
+// ---- Fans
+
+interface RotorsProps {
+  rotors: Rotor[];
+  color: string;
+  shroud: string;
+  warn: string;
+  still: boolean;
+}
+
+function Rotors({ rotors, color, shroud, warn, still }: RotorsProps) {
+  const blades = useRef<InstancedMesh>(null);
+  const rings = useRef<InstancedMesh>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  const time = useRef(0);
+  const facing = useMemo(
+    () => rotors.map((rotor) => (rotor.flat ? new Quaternion().setFromAxisAngle(X_AXIS, -Math.PI / 2) : new Quaternion().setFromAxisAngle(Y_AXIS, rotor.yaw))),
+    [rotors],
+  );
+  const spin = useCallback(
+    (seconds: number) => {
+      const mesh = blades.current;
+      if (!mesh) return;
+      rotors.forEach((rotor, index) => {
+        Q.copy(facing[index]).multiply(Q2.setFromAxisAngle(Z_AXIS, (index * 0.37 + seconds * rotor.revPerSec) * Math.PI * 2));
+        mesh.setMatrixAt(index, M.compose(P.set(rotor.center[0], rotor.center[1], rotor.center[2]), Q, S.setScalar(rotor.diameter)));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    },
+    [rotors, facing],
+  );
+  useLayoutEffect(() => {
+    const ring = rings.current;
+    const blade = blades.current;
+    if (!ring || !blade) return;
+    rotors.forEach((rotor, index) => {
+      ring.setMatrixAt(index, M.compose(P.set(rotor.center[0], rotor.center[1], rotor.center[2]), facing[index], S.setScalar(rotor.diameter)));
+      ring.setColorAt(index, C.set(rotor.warn ? warn : shroud));
+      blade.setColorAt(index, C.set(rotor.warn ? warn : color));
+    });
+    ring.instanceMatrix.needsUpdate = true;
+    if (ring.instanceColor) ring.instanceColor.needsUpdate = true;
+    if (blade.instanceColor) blade.instanceColor.needsUpdate = true;
+    spin(time.current);
+    ring.computeBoundingSphere();
+    blade.computeBoundingSphere();
+    invalidate();
+  }, [rotors, facing, color, shroud, warn, spin, invalidate]);
+  useFrame((_, delta) => {
+    if (still) return;
+    time.current += Math.min(delta, 0.1);
+    spin(time.current);
+  });
+  if (rotors.length === 0) return null;
+  return (
+    <>
+      <instancedMesh key={`blades-${rotors.length}`} ref={blades} args={[ROTOR, undefined, rotors.length]}>
+        <meshStandardMaterial roughness={0.5} metalness={0.3} side={DoubleSide} />
+      </instancedMesh>
+      <instancedMesh key={`rings-${rotors.length}`} ref={rings} args={[SHROUD, undefined, rotors.length]} castShadow>
+        <meshStandardMaterial roughness={0.6} metalness={0.3} />
+      </instancedMesh>
+    </>
+  );
+}
+
+// ---- Poles and pole-mount transformer cans
+
+function Cylinders({ items, color }: { items: Cylinder[]; color: string }) {
+  const ref = useRef<InstancedMesh>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  useLayoutEffect(() => {
+    const mesh = ref.current;
+    if (!mesh) return;
+    Q.identity();
+    items.forEach((item, index) => mesh.setMatrixAt(index, M.compose(P.set(item.base[0], item.base[1], item.base[2]), Q, S.set(item.radius, item.height, item.radius))));
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.computeBoundingSphere();
+    invalidate();
+  }, [items, invalidate]);
+  if (items.length === 0) return null;
+  return (
+    <instancedMesh key={items.length} ref={ref} args={[UNIT_CYLINDER, undefined, items.length]} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.85} metalness={0.05} />
+    </instancedMesh>
+  );
+}
+
+// ---- Lines
+
+const CORNERS = [[-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1], [-1, 1, -1], [1, 1, -1], [1, 1, 1], [-1, 1, 1]];
+const EDGES = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+
+type Shape = Pick<Placed, "center" | "size" | "yaw">;
+
+/** The twelve edges of each box, as line segments. */
+function edgePositions(items: Shape[], grow: number): number[] {
+  const positions: number[] = [];
+  for (const item of items) {
+    const cos = Math.cos(item.yaw);
+    const sin = Math.sin(item.yaw);
+    const corners = CORNERS.map(([x, y, z]) => {
+      const lx = x * (item.size[0] / 2 + grow);
+      const ly = y * (item.size[1] / 2 + grow);
+      const lz = z * (item.size[2] / 2 + grow);
+      return [item.center[0] + lx * cos + lz * sin, item.center[1] + ly, item.center[2] - lx * sin + lz * cos];
+    });
+    for (const [a, b] of EDGES) positions.push(...corners[a], ...corners[b]);
+  }
+  return positions;
+}
+
+/** Polylines as line segments. */
+function pathPositions(paths: V3[][]): number[] {
+  const positions: number[] = [];
+  for (const path of paths) {
+    for (let i = 1; i < path.length; i += 1) positions.push(...path[i - 1], ...path[i]);
+  }
+  return positions;
+}
+
+interface SegmentsProps {
+  positions: number[];
+  color: string;
+  opacity?: number;
+  dashed?: boolean;
+  renderOrder?: number;
+}
+
+function Segments({ positions, color, opacity = 1, dashed = false, renderOrder = 1 }: SegmentsProps) {
+  const ref = useRef<LineSegments>(null);
+  const invalidate = useThree((state) => state.invalidate);
+  const geometry = useMemo(() => {
+    const next = new BufferGeometry();
+    next.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    return next;
+  }, [positions]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useLayoutEffect(() => {
+    if (dashed) ref.current?.computeLineDistances();
+    invalidate();
+  }, [geometry, dashed, color, opacity, invalidate]);
+  if (positions.length === 0) return null;
+  return (
+    <lineSegments ref={ref} geometry={geometry} renderOrder={renderOrder}>
+      {dashed ? (
+        <lineDashedMaterial color={color} dashSize={0.5} gapSize={0.35} transparent opacity={opacity} />
+      ) : (
+        <lineBasicMaterial color={color} transparent={opacity < 1} opacity={opacity} />
+      )}
+    </lineSegments>
+  );
+}
+
+// ---- Cables and pipes
+
+/** A run's straight stretches as boxes: thin square bars laid along the route. */
+function runBoxes(runs: Run[], width: number): Box[] {
+  const boxes: Box[] = [];
+  for (const run of runs) {
+    for (let i = 1; i < run.points.length; i += 1) {
+      const from = run.points[i - 1];
+      const to = run.points[i];
+      const d: V3 = [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
+      const length = Math.hypot(d[0], d[1], d[2]);
+      if (length < 0.02) continue;
+      boxes.push({
+        center: [(from[0] + to[0]) / 2, (from[1] + to[1]) / 2, (from[2] + to[2]) / 2],
+        size: [width, width, length + width],
+        yaw: Math.atan2(d[0], d[2]),
+        pitch: -Math.asin(Math.max(-1, Math.min(1, d[1] / length))),
+      });
+    }
+  }
+  return boxes;
+}
+
+// ---- Labels
+
+const TONE_DOT: Record<Label["tone"], string> = {
+  neutral: "bg-muted",
+  power: "bg-power",
+  heat: "bg-heat",
+  cool: "bg-cool",
+  warn: "bg-bad",
+  good: "bg-good",
+};
+
+function SceneLabel({ label }: { label: Label }) {
+  return (
+    <Html position={[label.position[0], label.position[1], label.position[2]]} center zIndexRange={[8, 0]} style={{ pointerEvents: "none" }}>
+      <div
+        aria-hidden
+        className={cn(
+          "pointer-events-none select-none whitespace-nowrap rounded border border-line bg-surface px-1.5 py-0.5 text-center font-mono text-[10px] leading-tight text-fg",
+          label.tone === "warn" && "border-bad",
+        )}
+      >
+        <div>
+          <span className={cn("mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle", TONE_DOT[label.tone])} />
+          {label.title}
+        </div>
+        {label.detail && <div className="text-fg-2">{label.detail}</div>}
+      </div>
+    </Html>
+  );
+}
+
+// ---- The scene
+
+const OPAQUE_ROLES: BoxRole[] = ["floor", "shelf", "slat", "fanFrame", "cooler", "coolerCoil", "transformer", "fin", "cabinet", "concrete", "steel", "fencePost"];
+
+function roleColor(role: BoxRole, palette: Palette): string {
+  return role === "fencePost" ? palette.fence : (palette[role] as string);
+}
+
+/** Everything in the layout that can be pointed at by a finding, by key. */
+function placedByKey(layout: SiteLayout): Map<string, Shape> {
+  const map = new Map<string, Shape>();
+  const all: Placed[] = [...layout.housing, ...layout.fans, ...layout.dryCoolers, ...layout.transformers, ...layout.panels, ...layout.gridPoles];
+  for (const item of [layout.switchboard, layout.building, layout.exhaustWall, layout.solar]) if (item) all.push(item);
+  for (const item of all) map.set(item.key, item);
+  return map;
+}
+
+export interface SiteSceneProps {
+  layout: SiteLayout;
+  palette: Palette;
+  /** Hold one frame: fans and flows are drawn but do not move */
+  still?: boolean;
+  /** Half a turn about the vertical axis: a site south of the equator, whose front faces north */
+  flipped?: boolean;
+  labels?: boolean;
+  /** Keys of the objects a finding points at */
+  highlight?: readonly string[];
+  /** Share of the coin particles shown, 0 to 1 (the forecast clock lowers it at a halving) */
+  coinRate?: number;
+  particleBudget?: number;
+}
+
+/**
+ * The farm, drawn from a site layout. It owns no camera, light or sky, so the
+ * homepage hero and the full-screen farm can each bring their own.
+ */
+export default function SiteScene({ layout, palette, still = false, flipped = false, labels = true, highlight, coinRate = 1, particleBudget = 2600 }: SiteSceneProps) {
+  const model = useMemo(() => buildSceneModel(layout), [layout]);
+  const { fence, solar } = layout;
+  const span = Math.hypot(fence.size[0], fence.size[2]);
+  const runWidth = Math.min(0.5, Math.max(0.07, span * 0.0022));
+
+  const opaque = useMemo(() => {
+    const boxes: Box[] = [];
+    const roles: BoxRole[] = [];
+    for (const role of OPAQUE_ROLES) {
+      for (const box of model.boxes[role]) {
+        boxes.push(box);
+        roles.push(role);
+      }
+    }
+    return { boxes, roles };
+  }, [model]);
+  const opaqueColors = useMemo(() => opaque.roles.map((role) => roleColor(role, palette)), [opaque, palette]);
+
+  const grids = useMemo(() => {
+    const all = layout.housing.flatMap((unit) => unit.grids);
+    return {
+      air: all.filter((grid) => !grid.overflow && grid.cooling === "air"),
+      liquid: all.filter((grid) => !grid.overflow && grid.cooling === "liquid"),
+      overflow: all.filter((grid) => grid.overflow),
+    };
+  }, [layout]);
+
+  const runs = useMemo(() => {
+    // The incoming line is drawn as three sagging conductors instead.
+    const drawn = layout.runs.filter((run) => run.key !== "grid-line");
+    const boxes: Box[] = [];
+    const kinds: ("wire" | "power" | "supply" | "ret")[] = [];
+    const add = (kind: Run["kind"], width: number, color: (typeof kinds)[number]) => {
+      for (const box of runBoxes(drawn.filter((run) => run.kind === kind), width)) {
+        boxes.push(box);
+        kinds.push(color);
+      }
+    };
+    add("grid", runWidth * 0.7, "wire");
+    add("power", runWidth, "power");
+    add("supply", runWidth * 1.5, "supply");
+    add("return", runWidth * 1.5, "ret");
+    return { boxes, kinds };
+  }, [layout, runWidth]);
+  const runColors = useMemo(() => runs.kinds.map((kind) => palette[kind]), [runs, palette]);
+
+  const lines = useMemo(() => {
+    const solid = model.outlines.filter((outline) => !outline.dashed && !outline.warn);
+    const flagged = model.outlines.filter((outline) => !outline.dashed && outline.warn);
+    const dashed = model.outlines.filter((outline) => outline.dashed);
+    const [fx, , fz] = fence.center;
+    const [fw, fh, fd] = fence.size;
+    const corner = (sx: number, sz: number, y: number): V3 => [fx + (sx * fw) / 2, y, fz + (sz * fd) / 2];
+    const ring = (y: number): V3[] => [corner(-1, -1, y), corner(1, -1, y), corner(1, 1, y), corner(-1, 1, y), corner(-1, -1, y)];
+    // A 5 m grid on the pad gives the eye a ruler.
+    const grid: V3[][] = [];
+    const step = span > 400 ? 50 : span > 150 ? 10 : 5;
+    for (let x = Math.ceil((fx - fw / 2) / step) * step; x <= fx + fw / 2; x += step) grid.push([[x, 0.012, fz - fd / 2], [x, 0.012, fz + fd / 2]]);
+    for (let z = Math.ceil((fz - fd / 2) / step) * step; z <= fz + fd / 2; z += step) grid.push([[fx - fw / 2, 0.012, z], [fx + fw / 2, 0.012, z]]);
+    return {
+      solid: edgePositions(solid, 0),
+      flagged: edgePositions(flagged, 0.02),
+      dashed: edgePositions(dashed, 0),
+      wires: pathPositions(model.wires),
+      rails: pathPositions([ring(fh), ring(fh * 0.5)]),
+      grid: pathPositions(grid),
+      leaders: pathPositions(model.labels.flatMap((label) => (label.anchor ? [[label.anchor, label.position]] : []))),
+    };
+  }, [model, fence, span]);
+
+  const marked = useMemo(() => {
+    if (!highlight || highlight.length === 0) return { boxes: [] as Box[], edges: [] as number[] };
+    const byKey = placedByKey(layout);
+    const shapes = highlight.flatMap((key) => {
+      const shape = byKey.get(key);
+      return shape ? [shape] : [];
+    });
+    return {
+      boxes: shapes.map((shape) => ({ center: shape.center, size: [shape.size[0] + 0.3, shape.size[1] + 0.3, shape.size[2] + 0.3] as V3, yaw: shape.yaw })),
+      edges: edgePositions(shapes, 0.15),
+    };
+  }, [highlight, layout]);
+
+  const figure = layout.scaleFigure.center;
+
+  return (
+    <group rotation-y={flipped ? Math.PI : 0}>
+      {/* The pad the site stands on, and the ground under the solar field */}
+      <mesh position={[fence.center[0], -0.06, fence.center[2]]} receiveShadow>
+        <boxGeometry args={[fence.size[0], 0.12, fence.size[2]]} />
+        <meshStandardMaterial color={palette.pad} roughness={0.95} metalness={0} />
+      </mesh>
+      {solar && (
+        <mesh position={[solar.center[0], -0.04, solar.center[2]]} receiveShadow>
+          <boxGeometry args={[solar.size[0] + 3, 0.08, solar.size[2] + 3]} />
+          <meshStandardMaterial color={palette.pad} roughness={0.95} metalness={0} />
+        </mesh>
+      )}
+      <Segments positions={lines.grid} color={palette.padLine} opacity={0.45} />
+      <Segments positions={lines.rails} color={palette.fence} opacity={0.7} />
+
+      <Boxes boxes={opaque.boxes} colors={opaqueColors} warn={palette.warn} />
+      <Boxes boxes={model.boxes.pv} colors={palette.pv} warn={palette.warn} roughness={0.25} metalness={0.5} />
+      <Miners grids={grids.air} body={palette.miner} face={palette.minerFace} />
+      <Miners grids={grids.liquid} body={palette.minerLiquid} face={palette.minerLiquidFace} liquid />
+      <Miners grids={grids.overflow} body={palette.warn} />
+      <Rotors rotors={model.rotors} color={palette.rotor} shroud={palette.fanFrame} warn={palette.warn} still={still} />
+      <Cylinders items={model.cylinders.pole} color={palette.pole} />
+      <Cylinders items={model.cylinders.can} color={palette.transformer} />
+      <Boxes boxes={runs.boxes} colors={runColors} warn={palette.warn} opacity={palette.runOpacity} roughness={0.6} cast={false} />
+
+      {/* A 1.75 m figure, for scale */}
+      <group position={[figure[0], 0, figure[2]]}>
+        <mesh geometry={FIGURE_BODY} position={[0, 0.735, 0]} castShadow>
+          <meshStandardMaterial color={palette.figure} roughness={0.8} />
+        </mesh>
+        <mesh geometry={FIGURE_HEAD} position={[0, 1.62, 0]} castShadow>
+          <meshStandardMaterial color={palette.figure} roughness={0.8} />
+        </mesh>
+      </group>
+
+      <Segments positions={lines.wires} color={palette.wire} />
+      <Segments positions={lines.solid} color={palette.edge} opacity={0.9} />
+      <Segments positions={lines.flagged} color={palette.warn} />
+      <Segments positions={lines.dashed} color={palette.edge} opacity={0.7} dashed />
+
+      {/* Container shells last: see-through, so the shelves and miners inside stay visible */}
+      <Boxes boxes={model.boxes.shell} colors={palette.shell} warn={palette.warn} opacity={palette.shellOpacity} roughness={0.5} metalness={0.2} renderOrder={3} />
+
+      <Boxes boxes={marked.boxes} colors={palette.warn} warn={palette.warn} opacity={0.16} renderOrder={5} receive={false} />
+      <Segments positions={marked.edges} color={palette.warn} renderOrder={6} />
+
+      <Particles emitters={model.emitters} palette={palette} budget={particleBudget} still={still} coinRate={coinRate} sizeScale={Math.min(5, Math.max(1, span / 45))} />
+
+      {labels && <Segments positions={lines.leaders} color={palette.edge} opacity={0.6} renderOrder={6} />}
+      {labels && model.labels.map((label) => <SceneLabel key={label.key} label={label} />)}
+    </group>
+  );
+}

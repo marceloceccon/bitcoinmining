@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import type { FarmConfig } from "@/types";
 import type { FarmReport } from "@/lib/farmReport";
 import {
@@ -14,9 +14,11 @@ import {
   type HeroChoice,
   type WebglSupport,
 } from "@/lib/twin/capability";
+import { useSiteLayout } from "@/lib/twin/useSiteLayout";
 import { formatHashRate, formatPower } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import FarmSchematic from "@/components/FarmSchematic";
+import FindingsList, { findingsSummary } from "@/components/twin/FindingsList";
 
 // three.js and the scene load only when the 3D view is actually shown
 const HeroTwin = dynamic(() => import("@/components/twin/HeroTwin"), { ssr: false });
@@ -43,6 +45,10 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
   const [armed, setArmed] = useState(false);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  // The to-scale model loads once the page is idle: it is not needed for first paint
+  const [modelArmed, setModelArmed] = useState(false);
+  const [findingsOpen, setFindingsOpen] = useState(false);
+  const [schematicGone, setSchematicGone] = useState(false);
 
   useEffect(() => {
     const motion = window.matchMedia("(prefers-reduced-motion: reduce)");
@@ -60,6 +66,17 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
     };
   }, []);
 
+  useEffect(() => {
+    const arm = () => setModelArmed(true);
+    if ("requestIdleCallback" in window) {
+      const idle = window.requestIdleCallback(arm, { timeout: 4000 });
+      return () => window.cancelIdleCallback(idle);
+    }
+    const timer = setTimeout(arm, 1500);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const model = useSiteLayout(config, report, modelArmed || armed);
   const view = heroView({ support: failed ? "none" : (support ?? "none"), choice, ...env });
   const show3d = view.show3d && report !== null;
 
@@ -97,7 +114,19 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
     setReady(false);
   }, []);
 
-  const twinOnScreen = show3d && armed && ready;
+  const twinOnScreen = show3d && armed && ready && model !== null;
+
+  // Once the 3D view has faded in, the schematic under it is taken out of the page
+  useEffect(() => {
+    if (!twinOnScreen) {
+      setSchematicGone(false);
+      return;
+    }
+    const timer = setTimeout(() => setSchematicGone(true), 350);
+    return () => clearTimeout(timer);
+  }, [twinOnScreen]);
+
+  const findings = model?.layout.findings ?? [];
 
   return (
     <div className="panel p-3">
@@ -131,25 +160,46 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
       </div>
 
       <div ref={box} className="relative aspect-[72/25] lg:aspect-[2/1]">
-        <div
-          className={cn("absolute inset-0 flex items-center transition-opacity duration-300", twinOnScreen && "opacity-0")}
-          aria-hidden={twinOnScreen || undefined}
-        >
-          <FarmSchematic config={config} report={report} className="w-full" />
-        </div>
-        {show3d && armed && report && (
+        {!schematicGone && (
+          <div
+            className={cn("absolute inset-0 flex items-center transition-opacity duration-300", twinOnScreen && "opacity-0")}
+            aria-hidden={twinOnScreen || undefined}
+          >
+            <FarmSchematic config={config} report={report} className="w-full" />
+          </div>
+        )}
+        {show3d && armed && model && (
           <div
             role={ready ? "img" : undefined}
-            aria-label={ready ? "Farm schematic in 3D, drawn to scale." : undefined}
+            aria-label={ready ? model.description : undefined}
             aria-hidden={ready ? undefined : true}
+            data-testid="hero-twin"
             className={cn("absolute inset-0 transition-opacity duration-300", ready ? "opacity-100" : "opacity-0")}
           >
-            <HeroTwin config={config} report={report} still={view.still} onReady={onReady} onFail={onFail} />
+            <HeroTwin layout={model.layout} still={view.still} onReady={onReady} onFail={onFail} />
           </div>
         )}
       </div>
 
-      <div className="flex items-center justify-end px-1 pt-2">
+      <div className="flex min-h-[1.5rem] items-center justify-between gap-3 px-1 pt-2">
+        {model && !model.layout.empty ? (
+          findings.length > 0 ? (
+            <button
+              type="button"
+              aria-expanded={findingsOpen}
+              aria-controls="hero-findings"
+              onClick={() => setFindingsOpen((open) => !open)}
+              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors duration-150 hover:text-fg"
+            >
+              To-scale check: {findingsSummary(findings)}
+              <ChevronDown className={cn("h-3 w-3 transition-transform duration-150", findingsOpen && "rotate-180")} aria-hidden />
+            </button>
+          ) : (
+            <span className="font-mono text-[11px] uppercase tracking-wider text-muted">To-scale check: everything fits</span>
+          )
+        ) : (
+          <span />
+        )}
         <Link
           href="/farm"
           prefetch={false}
@@ -159,6 +209,7 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
           <ArrowRight className="h-3 w-3" aria-hidden />
         </Link>
       </div>
+      {findingsOpen && findings.length > 0 && <FindingsList id="hero-findings" findings={findings} className="border-t border-line px-1 pt-2 mt-2" />}
     </div>
   );
 }
