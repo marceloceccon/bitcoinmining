@@ -2,7 +2,8 @@
  * Camera framing for the 3D twin, as plain math so it can be tested: where to
  * stand, at a given compass direction and height, so a box fills the view.
  */
-import type { SiteBounds, V3 } from './types';
+import { CONTAINER_FLOOR } from './physical';
+import type { Placed, SiteBounds, SiteLayout, V3 } from './types';
 
 export interface CameraView {
   position: V3;
@@ -55,4 +56,97 @@ export function padBounds(bounds: SiteBounds, margin: number): SiteBounds {
 /** Half a turn about the vertical axis: how the scene presents a site south of the equator. */
 export function turnHalf(point: V3): V3 {
   return [-point[0], point[1], -point[2]];
+}
+
+export type CameraPreset = 'overview' | 'plan' | 'inside' | 'power' | 'heat';
+
+export const CAMERA_PRESETS: { id: CameraPreset; label: string }[] = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'inside', label: 'Inside' },
+  { id: 'power', label: 'Power' },
+  { id: 'heat', label: 'Heat' },
+  { id: 'plan', label: 'Plan' },
+];
+
+/** The box around a set of placed items. A turned item is taken at its widest. */
+export function boundsOf(items: Placed[]): SiteBounds | null {
+  if (items.length === 0) return null;
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const item of items) {
+    const turned = Math.abs(Math.sin(item.yaw)) > 0.5;
+    const half: V3 = [(turned ? item.size[2] : item.size[0]) / 2, item.size[1] / 2, (turned ? item.size[0] : item.size[2]) / 2];
+    for (let axis = 0; axis < 3; axis += 1) {
+      min[axis] = Math.min(min[axis], item.center[axis] - half[axis]);
+      max[axis] = Math.max(max[axis], item.center[axis] + half[axis]);
+    }
+  }
+  return { min, max };
+}
+
+/** The fenced pad up to a little over the tallest equipment (the utility pole is left to run out of the frame). */
+export function padFrame(layout: SiteLayout, headroom = 2.2): SiteBounds {
+  const { center, size } = layout.fence;
+  const equipment = [...layout.housing, ...layout.dryCoolers, ...layout.transformers.filter((unit) => unit.mount === 'pad'), ...layout.fans];
+  const top = equipment.reduce((height, item) => Math.max(height, item.center[1] + item.size[1] / 2), 2.2);
+  return {
+    min: [center[0] - size[0] / 2, 0, center[2] - size[2] / 2],
+    max: [center[0] + size[0] / 2, Math.min(layout.bounds.max[1], top + headroom), center[2] + size[2] / 2],
+  };
+}
+
+/** Screen area that panels cover, as fractions of the view: the scene is framed in what is left. */
+export interface ViewInset {
+  /** Of the width, split evenly between the two sides */
+  sides: number;
+  /** Of the height, at the bottom */
+  bottom: number;
+}
+
+/** Move a view so its subject sits in the part of the screen the panels leave free. */
+function clearOf(view: CameraView, fov: number, inset: ViewInset): CameraView {
+  if (inset.bottom <= 0) return view;
+  const distance = Math.hypot(view.position[0] - view.target[0], view.position[1] - view.target[1], view.position[2] - view.target[2]);
+  // Lowering camera and target together lifts the subject on screen by half the covered band.
+  const drop = distance * Math.tan((fov * Math.PI) / 360) * inset.bottom;
+  return { position: [view.position[0], Math.max(0.6, view.position[1] - drop), view.position[2]], target: [view.target[0], view.target[1] - drop, view.target[2]] };
+}
+
+/** Where the full-screen view stands for each of its named camera positions. */
+export function presetView(layout: SiteLayout, preset: CameraPreset, aspect: number, fov: number, inset: ViewInset = { sides: 0, bottom: 0 }): CameraView {
+  const widen = 1 / Math.max(0.3, 1 - inset.sides);
+  const frame = (bounds: SiteBounds, angle: ViewAngle, margin: number) => clearOf(fitView(bounds, aspect, fov, angle, margin * widen), fov, inset);
+  const overview = () => frame(padFrame(layout), { azimuth: 32, elevation: 15 }, 1.02);
+  if (preset === 'plan') return fitView(padFrame(layout, 0), aspect, fov, { azimuth: 0, elevation: 89.5 }, 1.06 * widen);
+  if (preset === 'inside') {
+    const unit = layout.housing[0];
+    if (!unit) return overview();
+    if (unit.kind === 'container') {
+      // Standing in the service aisle at one end, looking down it between the two shelf walls.
+      const eye = CONTAINER_FLOOR + 1.6;
+      return {
+        position: [unit.center[0] - unit.size[0] / 2 + 0.35, eye, unit.center[2]],
+        target: [unit.center[0] + unit.size[0] / 2, eye - 0.35, unit.center[2]],
+      };
+    }
+    // In the cold aisle, facing the intake side of the first bay.
+    const [ex, ez] = unit.exhaust;
+    return {
+      position: [unit.center[0] - ex * 3.2 + ez * 1.4, 1.7, unit.center[2] - ez * 3.2 + ex * 1.4],
+      target: [unit.center[0], unit.size[1] * 0.5, unit.center[2]],
+    };
+  }
+  if (preset === 'power') {
+    const yard: Placed[] = [...layout.transformers.filter((unit) => unit.mount === 'pad'), ...layout.panels];
+    if (layout.switchboard) yard.push(layout.switchboard);
+    const pole = layout.gridPoles[0];
+    if (pole) yard.push({ ...pole, center: [pole.center[0], 2, pole.center[2]], size: [pole.size[0], 4, pole.size[2]] });
+    const box = boundsOf(yard);
+    return box ? frame(padBounds(box, 1.5), { azimuth: -38, elevation: 14 }, 1.1) : overview();
+  }
+  if (preset === 'heat') {
+    const box = boundsOf(layout.dryCoolers.length > 0 ? layout.dryCoolers : [...layout.fans, ...layout.housing]);
+    return box ? frame(padBounds({ min: box.min, max: [box.max[0], box.max[1] + 3, box.max[2]] }, 2), { azimuth: 58, elevation: 14 }, 1.1) : overview();
+  }
+  return overview();
 }

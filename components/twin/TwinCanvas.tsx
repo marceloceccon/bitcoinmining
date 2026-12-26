@@ -29,6 +29,8 @@ interface TwinCanvasProps {
   onReady?: () => void;
   /** WebGL could not start or the context was lost for good */
   onFail?: () => void;
+  /** Page elements laid over the canvas (scene labels) */
+  overlay?: ReactNode;
   className?: string;
 }
 
@@ -85,6 +87,7 @@ export default function TwinCanvas({
   interactive = false,
   onReady,
   onFail,
+  overlay,
   className,
 }: TwinCanvasProps) {
   const host = useRef<HTMLDivElement>(null);
@@ -130,6 +133,7 @@ export default function TwinCanvas({
           {children}
         </Canvas>
       </CanvasBoundary>
+      {overlay}
     </div>
   );
 }

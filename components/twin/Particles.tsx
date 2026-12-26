@@ -2,14 +2,14 @@
 
 import { useEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { BufferGeometry, Color, Float32BufferAttribute, ShaderMaterial, Vector2 } from "three";
+import { AdditiveBlending, BufferGeometry, Color, Float32BufferAttribute, NormalBlending, ShaderMaterial, Vector2 } from "three";
 import { particleShares, type Emitter, type EmitterKind } from "@/lib/twin/scene";
 import type { Palette } from "./palette";
 
 /** Order of the kinds in the shader's colour and size tables */
 const KINDS: EmitterKind[] = ["intake", "exhaust", "plume", "coin", "power", "supply", "return"];
 /** Drawn size of one particle of each kind, metres */
-const SIZES = [0.09, 0.12, 0.2, 0.2, 0.16, 0.14, 0.14];
+const SIZES = [0.07, 0.09, 0.16, 0.13, 0.15, 0.13, 0.13];
 const PALETTE_KEY: Record<EmitterKind, keyof Palette> = {
   intake: "intake",
   exhaust: "exhaust",
@@ -52,7 +52,10 @@ void main() {
   vAlpha = alpha;
   vec4 mv = modelViewMatrix * vec4(p, 1.0);
   gl_Position = projectionMatrix * mv;
-  gl_PointSize = max(1.5, uSizes[kind] * uSizeScale * uHeight * 0.5 * projectionMatrix[1][1] / -mv.z);
+  // Air particles vary in size, so a jet reads as turbulent and not as a grid of dots.
+  float vary = kind < 3 ? 0.6 + 0.9 * fract(aMisc.w * 7.31) : 1.0;
+  // Capped, so a particle next to the camera (inside a container) stays a mote and not a disc.
+  gl_PointSize = clamp(uSizes[kind] * vary * uSizeScale * uHeight * 0.5 * projectionMatrix[1][1] / -mv.z, 1.5, uHeight * 0.011);
 }
 `;
 
@@ -126,6 +129,8 @@ interface ParticlesProps {
   coinRate: number;
   /** Enlarges the particles on big sites, so they stay visible from far away */
   sizeScale: number;
+  /** Particles add light instead of covering what is behind them: right under a sky, wrong on a white page */
+  glow: boolean;
 }
 
 /**
@@ -134,7 +139,7 @@ interface ParticlesProps {
  * and pipes. Positions are computed in the vertex shader from a start point, a
  * travel vector and a rate, so nothing is updated per particle on the CPU.
  */
-export default function Particles({ emitters, palette, budget, still, coinRate, sizeScale }: ParticlesProps) {
+export default function Particles({ emitters, palette, budget, still, coinRate, sizeScale, glow }: ParticlesProps) {
   const invalidate = useThree((state) => state.invalidate);
   const time = useRef(2);
   const buffer = useRef(new Vector2());
@@ -169,8 +174,9 @@ export default function Particles({ emitters, palette, budget, still, coinRate, 
     uniforms.uRuns.value = palette.runOpacity;
     uniforms.uCoin.value = coinRate;
     uniforms.uSizeScale.value = sizeScale;
+    material.blending = glow ? AdditiveBlending : NormalBlending;
     invalidate();
-  }, [material, palette, coinRate, sizeScale, invalidate]);
+  }, [material, palette, coinRate, sizeScale, glow, invalidate]);
 
   useFrame((state, delta) => {
     if (!still) time.current += Math.min(delta, 0.1);

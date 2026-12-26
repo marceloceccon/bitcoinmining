@@ -5,6 +5,7 @@
 ## Docs
 
 - [Methodology](https://www.bitcoinminingfarmcalculator.com/methodology): how power, cooling, CAPEX, OPEX, revenue and forecasts are calculated
+- [Farm in 3D](https://www.bitcoinminingfarmcalculator.com/farm): the configured farm drawn to scale (miners, containers or racks, fans, dry coolers, transformers), with fit checks, a thermal view and the forecast played through the next halving
 - [FAQ](https://www.bitcoinminingfarmcalculator.com/#faq): how mining profitability, break-even electricity price and payback are calculated
 - [Formula reference (ARCHITECTURE.md)](https://github.com/marceloceccon/bitcoinmining/blob/main/ARCHITECTURE.md): every formula and its accuracy
 

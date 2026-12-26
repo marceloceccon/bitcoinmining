@@ -61,6 +61,7 @@ export const PAGE_UPDATED = {
   "/methodology": "2026-10-15",
   "/mcp": "2026-10-15",
   "/api-docs": "2026-10-15",
+  "/farm": "2026-12-26",
 } as const;
 
 /** BreadcrumbList JSON-LD for a page one level below the homepage. */

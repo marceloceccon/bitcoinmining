@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
 import { Vector3 } from "three";
-import { fitView } from "@/lib/twin/camera";
-import type { SiteBounds, SiteLayout, V3 } from "@/lib/twin/types";
+import { fitView, padFrame } from "@/lib/twin/camera";
+import { buildSceneModel } from "@/lib/twin/scene";
+import type { SiteLayout, V3 } from "@/lib/twin/types";
 import { readTokens, tokenPalette, type Palette } from "./palette";
 import { KeyLight } from "./rig";
+import SceneLabels from "./SceneLabels";
 import SiteScene from "./SiteScene";
 import TwinCanvas from "./TwinCanvas";
 
@@ -33,21 +35,6 @@ function usePagePalette(): Palette {
   return palette;
 }
 
-/**
- * What the hero camera frames: the fenced pad, with room for the labels above
- * the equipment. The utility pole is taller than everything else, so the frame
- * stops a little over the housing and the pole runs out of the top.
- */
-function framed(layout: SiteLayout): SiteBounds {
-  const { center, size } = layout.fence;
-  const equipment = [...layout.housing, ...layout.dryCoolers, ...layout.transformers.filter((unit) => unit.mount === "pad"), ...layout.fans];
-  const top = equipment.reduce((height, item) => Math.max(height, item.center[1] + item.size[1] / 2), 2.2);
-  return {
-    min: [center[0] - size[0] / 2, 0, center[2] - size[2] / 2],
-    max: [center[0] + size[0] / 2, Math.min(layout.bounds.max[1], top + 2.2), center[2] + size[2] / 2],
-  };
-}
-
 const POSITION = new Vector3();
 const LOOK = new Vector3();
 
@@ -56,7 +43,7 @@ function HeroCamera({ layout, still }: { layout: SiteLayout; still: boolean }) {
   const width = useThree((state) => state.size.width);
   const height = useThree((state) => state.size.height);
   const invalidate = useThree((state) => state.invalidate);
-  const goal = useMemo(() => fitView(framed(layout), width / Math.max(1, height), HERO_FOV, HERO_ANGLE, 1), [layout, width, height]);
+  const goal = useMemo(() => fitView(padFrame(layout), width / Math.max(1, height), HERO_FOV, HERO_ANGLE, 1), [layout, width, height]);
   const look = useRef<Vector3 | null>(null);
   useEffect(() => invalidate(), [goal, invalidate]);
   useFrame(({ camera }, delta) => {
@@ -90,6 +77,8 @@ interface HeroTwinProps {
  */
 export default function HeroTwin({ layout, still, onReady, onFail }: HeroTwinProps) {
   const palette = usePagePalette();
+  const model = useMemo(() => buildSceneModel(layout), [layout]);
+  const labelHost = useRef<HTMLDivElement>(null);
   const { center, radius } = useMemo(() => {
     const { min, max } = layout.bounds;
     return {
@@ -98,11 +87,20 @@ export default function HeroTwin({ layout, still, onReady, onFail }: HeroTwinPro
     };
   }, [layout]);
   return (
-    <TwinCanvas transparent shadows still={still} maxDpr={1.75} onReady={onReady} onFail={onFail} className="absolute inset-0">
+    <TwinCanvas
+      transparent
+      shadows
+      still={still}
+      maxDpr={1.75}
+      onReady={onReady}
+      onFail={onFail}
+      overlay={<SceneLabels ref={labelHost} labels={model.labels} />}
+      className="absolute inset-0"
+    >
       <HeroCamera layout={layout} still={still} />
       <hemisphereLight args={["#ffffff", palette.pad, 1.9]} />
       <KeyLight center={center} radius={radius} direction={LIGHT_DIRECTION} intensity={2.1} shadows />
-      <SiteScene layout={layout} palette={palette} still={still} coinRate={0} particleBudget={3200} />
+      <SiteScene layout={layout} model={model} palette={palette} still={still} labelHost={labelHost} coinRate={0} particleBudget={3200} />
     </TwinCanvas>
   );
 }

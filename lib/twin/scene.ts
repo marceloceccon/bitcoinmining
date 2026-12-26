@@ -167,10 +167,10 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
       boxes.floor.push({ center: [unit.center[0], CONTAINER_FLOOR / 2, unit.center[2]], size: [CONTAINER.length, CONTAINER_FLOOR, CONTAINER.width], yaw: 0 });
       // Louvred ends: where the air comes in.
       for (const end of [-1, 1]) {
-        for (let i = 0; i < 7; i += 1) {
+        for (let i = 0; i < 14; i += 1) {
           boxes.slat.push({
-            center: [unit.center[0] + end * (CONTAINER.length / 2 - 0.02), CONTAINER_FLOOR + 0.25 + i * 0.31, unit.center[2]],
-            size: [0.04, 0.2, CONTAINER.width - 0.3],
+            center: [unit.center[0] + end * (CONTAINER.length / 2 - 0.02), CONTAINER_FLOOR + 0.2 + i * 0.155, unit.center[2]],
+            size: [0.06, 0.035, CONTAINER.width - 0.3],
             yaw: 0,
             pitch: 0,
           });
@@ -223,8 +223,8 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
         origin: [unit.center[0], unit.center[1] + unit.size[1] / 2 + 0.3, unit.center[2]],
         u: rotate([unit.size[0] * 0.4, 0, 0], unit.yaw),
         v: rotate([0, 0, unit.size[2] * 0.4], unit.yaw),
-        travel: [0, 9, 0],
-        rate: 0.16,
+        travel: [0, 5, 0],
+        rate: 0.2,
         weight: unit.miners,
         spread: 0.4,
         density: 1,
@@ -498,7 +498,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
 }
 
 /** How the particle budget is divided between the kinds of flow that are present */
-export const KIND_SHARE: Record<EmitterKind, number> = { intake: 0.16, exhaust: 0.3, plume: 0.3, coin: 0.06, power: 0.08, supply: 0.05, return: 0.05 };
+export const KIND_SHARE: Record<EmitterKind, number> = { intake: 0.17, exhaust: 0.31, plume: 0.31, coin: 0.035, power: 0.085, supply: 0.05, return: 0.05 };
 
 /**
  * Particles per emitter. Each kind of flow present gets its share of the

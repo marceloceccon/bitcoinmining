@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { useFrame, useThree } from "@react-three/fiber";
-import { Html } from "@react-three/drei";
 import {
   BoxGeometry,
   BufferGeometry,
@@ -13,6 +12,7 @@ import {
   DoubleSide,
   Euler,
   Float32BufferAttribute,
+  type Group,
   type InstancedMesh,
   type LineSegments,
   Matrix4,
@@ -24,9 +24,8 @@ import {
   Vector3,
 } from "three";
 import { minerSlotPosition } from "@/lib/twin/layout";
-import { buildSceneModel, type Box, type BoxRole, type Cylinder, type Label, type Rotor } from "@/lib/twin/scene";
+import { buildSceneModel, type Box, type BoxRole, type Cylinder, type Label, type Rotor, type SceneModel } from "@/lib/twin/scene";
 import type { MinerGrid, Placed, Run, SiteLayout, V3 } from "@/lib/twin/types";
-import { cn } from "@/lib/utils";
 import type { Palette } from "./palette";
 import Particles from "./Particles";
 
@@ -172,19 +171,21 @@ interface MinersProps {
   /** Colour of the two ends; omit for a plain block (miners that do not fit) */
   face?: string;
   liquid?: boolean;
+  /** No sheen: the surface shows its colour and nothing else (thermal view) */
+  matte?: boolean;
 }
 
-function Miners({ grids, body, face, liquid = false }: MinersProps) {
+function Miners({ grids, body, face, liquid = false, matte = false }: MinersProps) {
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
   const count = grids.reduce((total, grid) => total + grid.count, 0);
   const texture = useMemo(() => (face ? endTexture(liquid, face, body) : null), [face, liquid, body]);
   const materials = useMemo(() => {
-    const side = new MeshStandardMaterial({ color: body, roughness: 0.55, metalness: 0.4 });
-    const end = new MeshStandardMaterial({ color: texture ? "#ffffff" : body, map: texture, roughness: 0.7, metalness: 0.1 });
+    const side = new MeshStandardMaterial({ color: body, roughness: matte ? 1 : 0.55, metalness: matte ? 0 : 0.4 });
+    const end = new MeshStandardMaterial({ color: texture ? "#ffffff" : body, map: texture, roughness: matte ? 1 : 0.7, metalness: matte ? 0 : 0.1 });
     // Box faces in order: +x, -x, +y, -y, +z (exhaust), -z (intake)
     return [side, side, side, side, end, end];
-  }, [body, texture]);
+  }, [body, texture, matte]);
   useEffect(() => () => texture?.dispose(), [texture]);
   useEffect(
     () => () => {
@@ -393,33 +394,23 @@ function runBoxes(runs: Run[], width: number): Box[] {
 
 // ---- Labels
 
-const TONE_DOT: Record<Label["tone"], string> = {
-  neutral: "bg-muted",
-  power: "bg-power",
-  heat: "bg-heat",
-  cool: "bg-cool",
-  warn: "bg-bad",
-  good: "bg-good",
-};
-
-function SceneLabel({ label }: { label: Label }) {
-  return (
-    <Html position={[label.position[0], label.position[1], label.position[2]]} center zIndexRange={[8, 0]} style={{ pointerEvents: "none" }}>
-      <div
-        aria-hidden
-        className={cn(
-          "pointer-events-none select-none whitespace-nowrap rounded border border-line bg-surface px-1.5 py-0.5 text-center font-mono text-[10px] leading-tight text-fg",
-          label.tone === "warn" && "border-bad",
-        )}
-      >
-        <div>
-          <span className={cn("mr-1 inline-block h-1.5 w-1.5 rounded-full align-middle", TONE_DOT[label.tone])} />
-          {label.title}
-        </div>
-        {label.detail && <div className="text-fg-2">{label.detail}</div>}
-      </div>
-    </Html>
-  );
+/** Moves the page elements of SceneLabels to where their 3D points land on screen, every drawn frame. */
+function LabelTracker({ labels, host }: { labels: Label[]; host: RefObject<HTMLDivElement | null> }) {
+  const anchor = useRef<Group>(null);
+  useFrame(({ camera, size }) => {
+    const chips = host.current?.children;
+    const origin = anchor.current;
+    if (!chips || !origin) return;
+    for (let index = 0; index < labels.length && index < chips.length; index += 1) {
+      const chip = chips[index] as HTMLElement;
+      const [x, y, z] = labels[index].position;
+      origin.localToWorld(P.set(x, y, z)).project(camera);
+      const inView = P.z > -1 && P.z < 1;
+      chip.style.visibility = inView ? "visible" : "hidden";
+      if (inView) chip.style.transform = `translate3d(${((P.x * 0.5 + 0.5) * size.width).toFixed(1)}px, ${((-P.y * 0.5 + 0.5) * size.height).toFixed(1)}px, 0) translate(-50%, -50%)`;
+    }
+  });
+  return <group ref={anchor} />;
 }
 
 // ---- The scene
@@ -441,25 +432,32 @@ function placedByKey(layout: SiteLayout): Map<string, Shape> {
 
 export interface SiteSceneProps {
   layout: SiteLayout;
+  /** The layout's scene model, when the caller has already built it (to share its labels with SceneLabels) */
+  model?: SceneModel;
   palette: Palette;
   /** Hold one frame: fans and flows are drawn but do not move */
   still?: boolean;
   /** Half a turn about the vertical axis: a site south of the equator, whose front faces north */
   flipped?: boolean;
-  labels?: boolean;
+  /** The SceneLabels element to keep in step with the camera; without it no labels or leader lines are drawn */
+  labelHost?: RefObject<HTMLDivElement | null>;
   /** Keys of the objects a finding points at */
   highlight?: readonly string[];
   /** Share of the coin particles shown, 0 to 1 (the forecast clock lowers it at a halving) */
   coinRate?: number;
   particleBudget?: number;
+  /** Flows give off light (full-screen view) instead of being drawn as flat dots (homepage) */
+  glow?: boolean;
 }
 
 /**
  * The farm, drawn from a site layout. It owns no camera, light or sky, so the
  * homepage hero and the full-screen farm can each bring their own.
  */
-export default function SiteScene({ layout, palette, still = false, flipped = false, labels = true, highlight, coinRate = 1, particleBudget = 2600 }: SiteSceneProps) {
-  const model = useMemo(() => buildSceneModel(layout), [layout]);
+export default function SiteScene({ layout, model: given, palette, still = false, flipped = false, labelHost, highlight, coinRate = 1, particleBudget = 2600, glow = false }: SiteSceneProps) {
+  const model = useMemo(() => given ?? buildSceneModel(layout), [given, layout]);
+  // A self-lit palette (thermal view) is drawn matte, so a surface shows the colour its temperature maps to.
+  const matte = palette.glow > 0.5;
   const { fence, solar } = layout;
   const span = Math.hypot(fence.size[0], fence.size[2]);
   const runWidth = Math.min(0.5, Math.max(0.07, span * 0.0022));
@@ -560,11 +558,11 @@ export default function SiteScene({ layout, palette, still = false, flipped = fa
       <Segments positions={lines.grid} color={palette.padLine} opacity={0.45} />
       <Segments positions={lines.rails} color={palette.fence} opacity={0.7} />
 
-      <Boxes boxes={opaque.boxes} colors={opaqueColors} warn={palette.warn} />
-      <Boxes boxes={model.boxes.pv} colors={palette.pv} warn={palette.warn} roughness={0.25} metalness={0.5} />
-      <Miners grids={grids.air} body={palette.miner} face={palette.minerFace} />
-      <Miners grids={grids.liquid} body={palette.minerLiquid} face={palette.minerLiquidFace} liquid />
-      <Miners grids={grids.overflow} body={palette.warn} />
+      <Boxes boxes={opaque.boxes} colors={opaqueColors} warn={palette.warn} metalness={matte ? 0 : 0.12} />
+      <Boxes boxes={model.boxes.pv} colors={palette.pv} warn={palette.warn} roughness={matte ? 1 : 0.25} metalness={matte ? 0 : 0.5} />
+      <Miners grids={grids.air} body={palette.miner} face={palette.minerFace} matte={matte} />
+      <Miners grids={grids.liquid} body={palette.minerLiquid} face={palette.minerLiquidFace} liquid matte={matte} />
+      <Miners grids={grids.overflow} body={palette.warn} matte={matte} />
       <Rotors rotors={model.rotors} color={palette.rotor} shroud={palette.fanFrame} warn={palette.warn} still={still} />
       <Cylinders items={model.cylinders.pole} color={palette.pole} />
       <Cylinders items={model.cylinders.can} color={palette.transformer} />
@@ -591,10 +589,10 @@ export default function SiteScene({ layout, palette, still = false, flipped = fa
       <Boxes boxes={marked.boxes} colors={palette.warn} warn={palette.warn} opacity={0.16} renderOrder={5} receive={false} />
       <Segments positions={marked.edges} color={palette.warn} renderOrder={6} />
 
-      <Particles emitters={model.emitters} palette={palette} budget={particleBudget} still={still} coinRate={coinRate} sizeScale={Math.min(5, Math.max(1, span / 45))} />
+      <Particles emitters={model.emitters} palette={palette} budget={particleBudget} still={still} coinRate={coinRate} sizeScale={Math.min(5, Math.max(1, span / 45))} glow={glow} />
 
-      {labels && <Segments positions={lines.leaders} color={palette.edge} opacity={0.6} renderOrder={6} />}
-      {labels && model.labels.map((label) => <SceneLabel key={label.key} label={label} />)}
+      {labelHost && <Segments positions={lines.leaders} color={palette.edge} opacity={0.6} renderOrder={6} />}
+      {labelHost && <LabelTracker labels={model.labels} host={labelHost} />}
     </group>
   );
 }

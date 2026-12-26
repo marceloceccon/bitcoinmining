@@ -12,6 +12,7 @@ describe('sitemap', () => {
       `${SITE_URL}/methodology`,
       `${SITE_URL}/mcp`,
       `${SITE_URL}/api-docs`,
+      `${SITE_URL}/farm`,
     ]);
     for (const e of entries) {
       const d = e.lastModified as Date;
