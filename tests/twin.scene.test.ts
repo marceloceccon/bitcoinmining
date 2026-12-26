@@ -5,6 +5,11 @@ import { buildPresetConfig, getPreset, type PresetId } from '@/lib/presets';
 import { layoutSite } from '@/lib/twin/layout';
 import { buildSceneModel, particleShares, type EmitterKind, type SceneModel } from '@/lib/twin/scene';
 import { thermalPalette, thermalRange, thermalStreams, thermalColor, DAYLIGHT_PALETTE, THERMAL_NEUTRAL, modePalette } from '@/components/twin/palette';
+import { atmosphere } from '@/components/twin/atmosphere';
+import { CAMERA_PRESETS, padFrame, presetView } from '@/lib/twin/camera';
+import { CONTAINER_FLOOR } from '@/lib/twin/physical';
+import { sunDirection, sunPosition } from '@/lib/twin/sun';
+import { turnHalf } from '@/lib/twin/camera';
 
 const layoutOf = (id: PresetId) => {
   const config = buildPresetConfig(getPreset(id));
@@ -125,5 +130,75 @@ describe('thermal view: only engine temperatures are on the ramp', () => {
     expect(modePalette('power', DAYLIGHT_PALETTE, flows).transformer).toBe(DAYLIGHT_PALETTE.transformer);
     expect(modePalette('airflow', DAYLIGHT_PALETTE, flows).transformer).not.toBe(DAYLIGHT_PALETTE.transformer);
     expect(modePalette('airflow', DAYLIGHT_PALETTE, flows).particleOpacity).toBe(1);
+  });
+});
+
+describe('named camera positions', () => {
+  const distance = (view: { position: readonly number[]; target: readonly number[] }) => Math.hypot(view.position[0] - view.target[0], view.position[1] - view.target[1], view.position[2] - view.target[2]);
+
+  it('every position stands above ground and looks at the site', () => {
+    for (const id of ['small-farm', 'industrial', 'garage', 'home'] as const) {
+      const layout = layoutOf(id);
+      const frame = padFrame(layout);
+      for (const { id: preset } of CAMERA_PRESETS) {
+        const view = presetView(layout, preset, 16 / 9, 32);
+        expect(view.position[1], `${id} ${preset}`).toBeGreaterThan(0.5);
+        expect(view.target[0], `${id} ${preset}`).toBeGreaterThan(frame.min[0] - 1);
+        expect(view.target[0], `${id} ${preset}`).toBeLessThan(frame.max[0] + 1);
+        expect(Number.isFinite(distance(view))).toBe(true);
+      }
+    }
+  });
+
+  it('stands back and lifts the site when panels cover part of the screen', () => {
+    const layout = layoutOf('small-farm');
+    const open = presetView(layout, 'overview', 16 / 9, 32);
+    const covered = presetView(layout, 'overview', 16 / 9, 32, { sides: 0.36, bottom: 0.2 });
+    expect(distance(covered)).toBeCloseTo(distance(open) / (1 - 0.36), 3);
+    expect(covered.target[1]).toBeLessThan(open.target[1]);
+  });
+
+  it('"inside" stands in the service aisle of the first container at eye height', () => {
+    const layout = layoutOf('small-farm');
+    const [unit] = layout.housing;
+    const view = presetView(layout, 'inside', 16 / 9, 32);
+    expect(Math.abs(view.position[0] - unit.center[0])).toBeLessThan(unit.size[0] / 2);
+    expect(view.position[2]).toBeCloseTo(unit.center[2], 6);
+    expect(view.position[1]).toBeCloseTo(CONTAINER_FLOOR + 1.6, 6);
+  });
+
+  it('"heat" frames the dry coolers when there are any', () => {
+    const layout = layoutOf('industrial');
+    const view = presetView(layout, 'heat', 16 / 9, 32);
+    const xs = layout.dryCoolers.map((cooler) => cooler.center[0]);
+    expect(view.target[0]).toBeGreaterThan(Math.min(...xs) - 2);
+    expect(view.target[0]).toBeLessThan(Math.max(...xs) + 2);
+  });
+});
+
+describe('sun over the site', () => {
+  it('stands in front of the site at noon in both hemispheres (its front faces the equator)', () => {
+    // Day 80 is the March equinox. Compass z points south; the scene turns a southern site half round.
+    const north = sunDirection(sunPosition(40, 80, 12));
+    const south = turnHalf(sunDirection(sunPosition(-35, 80, 12)));
+    expect(north[2]).toBeGreaterThan(0.6);
+    expect(south[2]).toBeGreaterThan(0.5);
+    expect(north[1]).toBeGreaterThan(0.7);
+    expect(south[1]).toBeGreaterThan(0.7);
+  });
+
+  it('lights day, dusk and night differently', () => {
+    const noon = atmosphere(60);
+    const dusk = atmosphere(2);
+    const night = atmosphere(-20);
+    expect(noon.day).toBe(1);
+    expect(night.day).toBe(0);
+    expect(dusk.day).toBeGreaterThan(0);
+    expect(dusk.day).toBeLessThan(1);
+    expect(noon.sunIntensity).toBeGreaterThan(dusk.sunIntensity);
+    expect(night.sunIntensity).toBe(0);
+    expect(night.moonIntensity).toBeGreaterThan(0);
+    expect(noon.moonIntensity).toBe(0);
+    expect(dusk.sunColor).not.toBe(noon.sunColor);
   });
 });

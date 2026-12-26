@@ -238,3 +238,12 @@ describe('calculateTotalPower', () => {
 - `mcp.tools.test.ts`: every MCP tool as a plain function (happy path, unknown ids with suggestions, bad input, assumptions echo, dependency failures); `calculate_farm(Small Farm)` equals the UI engine exactly
 - `mcp.route.test.ts`: JSON-RPC `tools/list`, `tools/call`, resources and prompts through `/api/mcp`
 - `registryAuth.test.ts`: `/.well-known/mcp-registry-auth` serves only a well-formed public key line
+
+
+### 3D twin (`lib/twin/`, pure and unit-tested; the renderer is covered by e2e)
+
+- `twin.data.test.ts`: every catalog miner has a dimension row with a source and a plausible size; site equipment covers every transformer rating the engine can select; no source is a site whose terms forbid reuse; the fit arithmetic (240 S21 XP in a container against the engine's 250, ten in a 42U rack against 50) and the flow formulas
+- `twin.layout.test.ts`: the four presets laid out to scale (counts match the engine, nothing overlaps, fans sit on walls, the yard is on the grid side), miners that do not fit drawn as overflow, every finding with its trigger, the draw caps for very large farms, and the scene's text alternative
+- `twin.support.test.ts`: sun position against known solstice and equinox values in both hemispheres, the forecast timeline (halving and payback frames), camera framing, and the hero's capability rules
+- `twin.scene.test.ts`: what the renderer draws from a layout (fans turn with the air they carry, a barely loaded fan gets a wisp, pulses follow the sagging conductor), the thermal palette (liquid-cooled miners coloured by coolant, parts with no temperature in grey), the named camera positions, and day, dusk and night lighting
+- `e2e/twin.spec.ts`: the hero with and without WebGL, `/farm` drawing with only `GET /api/network` and nothing from other hosts, HUD edits reaching the calculator, the thermal legend, the forecast clock through the halving, the schematic fallback, and reduced motion

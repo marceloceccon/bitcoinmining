@@ -773,13 +773,35 @@ Goal: the farm the calculator designs, drawn to scale in three.js. In the user's
 
 **Tasks**
 - [x] Spike: lazy canvas in the hero behind a capability gate; SVG stays first paint and fallback. Checked against the unchanged baseline: e2e 81 passed, `/` first load 219 → 220 kB (three.js in its own chunk), mobile Lighthouse 100/100/96/100 → 99/100/96/100.
-- [ ] Physical data: miner dimensions per catalog id, container, rack and transformer envelopes, each with a source
-- [ ] `lib/twin`: layout, fit checks, flows, sun position, forecast timeline, text alternative; unit tests and layout fixtures
-- [ ] Scene renderer shared by the hero and `/farm`
-- [ ] Hero: engine-driven flows only, fixed camera, both themes, no pointer capture
-- [ ] `/farm`: HUD on the shared stores, clock, sun and sky, camera moves, thermal / airflow / power views, reduced motion
-- [ ] e2e and axe for both; SEO wiring (metadata, sitemap, nav)
-- [ ] Docs: ARCHITECTURE section, `data/README.md` sources, README, `tests/README.md`
+- [x] Physical data: miner dimensions per catalog id, container, rack and transformer envelopes, each with a source
+- [x] `lib/twin`: layout, fit checks, flows, sun position, forecast timeline, text alternative; unit tests and layout fixtures
+- [x] Scene renderer shared by the hero and `/farm`
+- [x] Hero: engine-driven flows only, fixed camera, both themes, no pointer capture
+- [x] `/farm`: HUD on the shared stores, clock, sun and sky, camera moves, thermal / airflow / power views, reduced motion
+- [x] e2e and axe for both; SEO wiring (metadata, sitemap, nav)
+- [x] Docs: ARCHITECTURE section, `data/README.md` sources, README, `tests/README.md`
 
 ### Review
-(filled in at the end)
+**What was built**
+- `data/minerDimensions.json` (90 rows: 74 from the maker's own document for the model, 4 from a sibling's, 2 from a reseller listing, 10 labelled estimates) and `data/siteEquipment.json`.
+- `lib/twin/`: `physical`, `layout`, `checks`, `flows`, `sun`, `timeline`, `camera`, `scene`, `describe`, `capability`. Pure, no three.js, 78 unit tests.
+- `components/twin/`: one scene (`SiteScene`) drawn by the hero (`HeroTwin`, page tokens, fixed camera) and by `/farm` (`FarmStage` + `FarmExperience`: sky and sun, camera positions, four views, HUD, two clocks).
+- The engine, the existing catalogs, the golden fixtures and `public/openapi.json` are untouched.
+
+**What the to-scale model found in the engine's rules of thumb** (reported as findings, nothing changed)
+- A 20 ft container holds 240 Antminer S21 XP at the twin's clearances, not 250; 384 of the S21 XP Hyd.
+- A 42U rack holds about 10 current air-cooled units, not 50. The twin draws the 50 as an open shelving bay.
+- The current figure puts the whole load on one 220 V circuit (1,740 A for Small Farm); its three-phase transformer carries 580 A per line.
+- Small farms get the catalog's largest fan regardless of need: Home runs one at 160x the required air.
+- Catalog: `D4-267-6X800` lists 13,054 m3/h of air where its siblings list about 120,000. Not changed; worth checking against the maker's sheet.
+
+**Decisions made while building**
+- The 3D library's HTML label helper threw on removal (a React `removeChild` error), so labels are the page's own elements, positioned by the scene each frame.
+- The forecast clock runs on a horizon long enough to pass the halving. It is local to `/farm`; the saved projection settings are not written.
+- Southern sites: the site keeps its orientation (front to the equator) and the sun's compass direction is turned half round, which is the same geometry as turning the site.
+- Cables, pipes, pulses, fence and poles are drawing conventions; ARCHITECTURE.md section 23 lists them as not to scale.
+
+**Not verified**
+- Frame rate on a real GPU: this environment renders WebGL in software only. Measured instead: 23 draw calls / 4k triangles (Small Farm), 23 / 38k (Industrial), 29 / 260k (12,000 miners in 48 containers), all without shadows.
+- Shadows, 2x pixel ratio and the full particle budget run only on hardware WebGL, so they were not seen here.
+

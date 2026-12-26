@@ -30,6 +30,7 @@ The engine has two layers: **CAPEX/OPEX metrics** (instantaneous farm economics)
 20. [Known Limitations](#20-known-limitations)
 21. [Accuracy Assessment](#21-accuracy-assessment)
 22. [Verification](#22-verification)
+23. [3D Twin: the Physical Layer](#23-3d-twin-the-physical-layer)
 
 ---
 
@@ -133,6 +134,7 @@ rack_cost = rack_units * $700
 
 - **50 miners per rack** is based on standard 42U open-frame server racks with 1.2U spacing per miner.
 - **$700** is the cost of a heavy-duty industrial rack (not consumer-grade).
+- The to-scale model (section 23) checks this figure against real sizes: a 42U frame holds about 10 current air-cooled units, so the twin draws the 50 as an open shelving bay and says so.
 
 ### Shipping Containers
 
@@ -144,6 +146,7 @@ container_cost = containers * $6,000
 - **250 miners per 20ft container** accounts for rack space, airflow corridors, and electrical panel area.
 - **$6,000** includes: bare 20ft ISO container, steel flooring reinforcement, spray foam insulation, basic electrical panel, ultra-white reflective exterior paint, and averaged domestic transport.
 - Racks are still needed inside containers — container cost is additive to rack cost.
+- The to-scale model (section 23) checks the 250 against real sizes: 240 Antminer S21 XP fit at its clearances, and 384 of the smaller S21 XP Hyd.
 
 ---
 
@@ -773,6 +776,60 @@ First-party and external traffic use separate buckets. Over the limit the respon
 ## 22. Verification
 
 `tests/golden/` runs the 4 UI presets (Home, Garage, Small Farm, Industrial) through `calculateFarmMetrics` and `generateForecast` against a **frozen market** (964 EH/s, tip 969,763, fees 0.027 BTC/block, BTC $84,700, clock 2026-10-03) and the Projections-tab defaults, and compares every number with `tests/golden/fixtures/*.json` (relative tolerance 1e-9). Any engine change that moves a number must re-capture the fixtures with `pnpm test:golden:update` and explain the delta in the PR. The unit tests never touch the network (`tests/setup.ts`); see `tests/README.md` for the full suite.
+
+---
+
+## 23. 3D Twin: the Physical Layer
+
+The homepage hero and the `/farm` route draw the configured farm to scale. Everything they need beyond the calculator's own numbers lives in `lib/twin/` and two data files. This layer **reads** the engine and never feeds it: no cost, yield or sizing figure above depends on it, and the golden fixtures (section 22) are unchanged by it. Where real sizes disagree with an engine constant, the twin draws the engine's count anyway and reports the difference as a finding.
+
+### Sources
+
+| What | File | Source |
+|---|---|---|
+| Miner length × width × height (and coolant flow for liquid units) | `data/minerDimensions.json` | Maker manuals, spec sheets and product pages, one row per catalog miner. Each row carries `basis`, `source` and `as_of`. See `data/README.md`. |
+| 20 ft container, inside and out | `data/siteEquipment.json` | ISO 668 figures from a shipping line's container specification |
+| 42U rack | `data/siteEquipment.json` | EIA-310 (44.45 mm per U, 482.6 mm panel) and one maker's enclosure datasheet |
+| Transformer envelopes, one per engine rating | `data/siteEquipment.json` | A maker's pole-mount and pad-mount catalogs. The engine prices a rating, not a product, so these are typical envelopes. |
+| 400 W PV module | `data/siteEquipment.json` | A maker's datasheet |
+| Fans and dry coolers | `data/airFans.json`, `data/dryCoolers.json` | Already in the catalog the engine uses |
+
+### Arrangement (this model's assumptions)
+
+The engine fixes how many units go in a container (250) or a rack (50), not how they stand. The twin has to choose, and `ALLOWANCE` in `lib/twin/physical.ts` holds every number it chose:
+
+- **Container:** two shelf walls along the long sides, both exhausting outward through the long walls, a service aisle between them, louvred intake at both ends. 30 mm between miners, 60 mm between shelf levels, 150 mm under the lowest shelf, a 200 mm exhaust plenum, 450 mm kept clear at each end. An aisle under 0.6 m is flagged.
+- **Racks:** open shelving bays sized for the engine's 50 units within a 2.0 m reach, in lines with alternating exhaust direction (hot and cold aisles 1.2 m wide), inside a room drawn as an outline because the engine prices no building. Exhaust fans stand on a frame on the room's front edge.
+- **Yard:** transformers on the grid side with 1.5 m clearance, dry coolers on the far side 1.5 m apart, containers 3.0 m apart in rows.
+- **Hemisphere:** the site's front faces the equator. The sun is placed from latitude, day of year and solar hour (`lib/twin/sun.ts`, the NOAA solar calculator's formulas; good to a fraction of a degree, which lights a scene and is not a shading study).
+
+### Findings
+
+`lib/twin/checks.ts` compares the layout with the engine's figures. Warnings are things that do not fit; notes are things worth knowing.
+
+| Finding | What it compares |
+|---|---|
+| `container-capacity` / `rack-overflow` | Engine units per container or rack against what the shelf walls hold at the clearances above. Units that do not fit are drawn where they would have to go, in the warning colour. |
+| `aisle-width` | The walkway left between the two shelf walls against 0.6 m |
+| `fan-fit` | Exhaust fans against the wall length available to mount them |
+| `airflow-short`, `dry-cooler-short` | Installed airflow or derated dry-cooler capacity against the engine's requirement (auto-sizing covers both, so normally only after a manual cooling selection) |
+| `fan-oversize` | Installed airflow more than 5× the requirement: the engine always picks its largest fan |
+| `rack-42u` | The engine's 50 per rack against what a 42U frame holds of that model |
+| `three-phase-current` | The engine's current figure (whole load on one 220 V circuit) against the current per line when the selected transformer is three-phase |
+| `immersion-tanks` | Immersion units are drawn on shelves; the engine prices no tanks |
+| `dimensions-borrowed` | A model whose size was borrowed from a sibling or its class |
+| `solar-area`, `draw-cap` | The land the engine's solar figure takes, against the farm's own pad; and sites too large to draw unit by unit |
+
+### What is derived, and from what
+
+- **Air:** required airflow, the design ambient and the design temperature rise are the engine's (section 4). Speed through a fan is its share of that airflow over its blade disc. A fan's rotation and the density of its jet follow required over rated airflow.
+- **Liquid:** coolant temperature rise is the heat load over the makers' stated flow per unit (`ΔT = Q / (ρ · c · V̇)`, water at 997 kg/m³ and 4.18 kJ/kg·K), or the dry coolers' own rating point when a maker states no flow. Supply temperature is drawn at the design ambient, the lowest a dry cooler can reach.
+- **Thermal view:** only those temperatures are on the colour ramp. Parts the model gives no temperature are grey.
+- **Forecast clock:** the same `generateForecast` (section 13), run on the shortest horizon that reaches a year past the next halving. That horizon is local to `/farm` and is not saved with the projection settings.
+
+### Drawing conventions (not to scale)
+
+Cable and pipe thickness, the speed of the pulses on them, particle size, the route of cables between yard and housing, the fence and the utility poles are drawn for legibility. The engine sizes none of them.
 
 ---
 

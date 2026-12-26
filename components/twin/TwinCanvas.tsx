@@ -58,6 +58,22 @@ function FirstFrame({ onReady }: { onReady?: () => void }) {
   return null;
 }
 
+/**
+ * Writes what the last frame cost (draw calls, triangles) on the canvas element
+ * a few times a second, so the load of a scene can be read in the inspector and
+ * checked in tests without a debug build.
+ */
+function FrameCost() {
+  const frames = useRef(0);
+  useFrame(({ gl }) => {
+    frames.current += 1;
+    if (frames.current % 20 !== 2) return;
+    gl.domElement.dataset.drawCalls = String(gl.info.render.calls);
+    gl.domElement.dataset.triangles = String(gl.info.render.triangles);
+  });
+  return null;
+}
+
 /** A lost context (GPU reset, too many contexts) is reported once; the caller decides what to show instead. */
 function ContextWatch({ onFail }: { onFail?: () => void }) {
   const gl = useThree((s) => s.gl);
@@ -129,6 +145,7 @@ export default function TwinCanvas({
           aria-hidden
         >
           <FirstFrame onReady={onReady} />
+          <FrameCost />
           <ContextWatch onFail={onFail} />
           {children}
         </Canvas>

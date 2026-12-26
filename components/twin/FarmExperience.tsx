@@ -298,6 +298,19 @@ export default function FarmExperience() {
       </div>
 
       <div className="relative z-10 grid gap-3 p-3 lg:pointer-events-none lg:absolute lg:inset-0 lg:grid-cols-[19rem_minmax(0,1fr)_21rem] lg:grid-rows-[auto_minmax(0,1fr)_auto]">
+        <header className="panel space-y-1 p-3 lg:pointer-events-auto lg:col-start-1 lg:row-start-1">
+          <Link href="/" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors duration-150 hover:text-fg">
+            <ArrowLeft className="h-3 w-3" aria-hidden />
+            Calculator
+          </Link>
+          <h1 className="text-lg font-semibold tracking-tight text-fg">Your farm in 3D, to scale</h1>
+          {report && (
+            <p className="font-mono text-xs tabular-nums text-fg-2">
+              {formatPower(report.totalPowerKw)} · {formatHashRate(report.totalHashRateThs)}
+            </p>
+          )}
+        </header>
+
         {/* View controls */}
         <div className="flex flex-col items-center gap-2 lg:col-start-2 lg:row-start-1 lg:[&>*]:pointer-events-auto">
           <div className="flex flex-wrap items-center justify-center gap-2">
@@ -436,22 +449,7 @@ export default function FarmExperience() {
         </section>
 
         {/* Inputs: the same farm the calculator edits */}
-        <section aria-labelledby="farm-inputs" className="panel space-y-3 p-3 lg:pointer-events-auto lg:col-start-1 lg:row-span-3 lg:row-start-1 lg:max-h-full lg:self-start lg:overflow-y-auto">
-          <div className="space-y-1">
-            <Link href="/" className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors duration-150 hover:text-fg">
-              <ArrowLeft className="h-3 w-3" aria-hidden />
-              Calculator
-            </Link>
-            <h1 id="farm-inputs" className="text-lg font-semibold tracking-tight text-fg">
-              Your farm in 3D, to scale
-            </h1>
-            {report && (
-              <p className="font-mono text-xs tabular-nums text-fg-2">
-                {formatPower(report.totalPowerKw)} · {formatHashRate(report.totalHashRateThs)}
-              </p>
-            )}
-          </div>
-
+        <section aria-label="Farm inputs" className="panel space-y-3 p-3 lg:pointer-events-auto lg:col-start-1 lg:row-span-2 lg:row-start-2 lg:max-h-full lg:self-start lg:overflow-y-auto">
           <div className="space-y-1.5">
             <p className="label">Start from</p>
             <div className="grid grid-cols-2 gap-1.5">
