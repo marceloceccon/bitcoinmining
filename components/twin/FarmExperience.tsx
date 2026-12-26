@@ -160,6 +160,9 @@ export default function FarmExperience() {
   }, []);
   const mounted = env.support !== null;
   const canDraw = mounted && env.support !== "none" && !failed;
+  // Without a GPU every frame is drawn on the processor, so the scene holds still and redraws only when something changes.
+  const software = env.support === "software";
+  const still = env.reduced || software;
 
   // ---- View
   const [mode, setMode] = useState<ViewMode>("site");
@@ -268,14 +271,14 @@ export default function FarmExperience() {
               mode={mode}
               sun={sunVector}
               elevation={sun.elevation}
-              still={env.reduced}
-              low={env.small || env.support === "software"}
+              still={still}
+              low={env.small || software}
               labels={labels}
               highlight={highlight}
               coinRate={coinRate}
               view={view}
               inset={env.small ? NO_INSET : WIDE_INSET}
-              orbit={orbit && !env.reduced}
+              orbit={orbit && !still}
               onGrab={stopOrbit}
               onReady={onReady}
               onFail={onFail}
@@ -319,7 +322,7 @@ export default function FarmExperience() {
             <div className="inline-flex rounded border border-line bg-surface p-0.5">
               {[
                 { label: "Labels", on: labels, toggle: () => setLabels((value) => !value) },
-                { label: "Orbit", on: orbit && !env.reduced, toggle: () => setOrbit((value) => !value), disabled: env.reduced },
+                { label: "Orbit", on: orbit && !still, toggle: () => setOrbit((value) => !value), disabled: still },
               ].map((item) => (
                 <button
                   key={item.label}
@@ -380,6 +383,7 @@ export default function FarmExperience() {
             {site ? site.city : "No site pinned: temperate default"} · {formatNumber(Math.abs(latitude), 1)}° {latitude < 0 ? "S" : "N"}
             {light ? ` · sunrise ${clock(light.sunrise)}, sunset ${clock(light.sunset)}` : ""}
             {frame ? ` · mid-${frame.label.split(" ")[0]} sun` : ""}
+            {canDraw && software ? " · no graphics processor here, so motion is paused" : ""}
           </p>
           {mounted && timeline && lastStep > 0 && (
             <>
