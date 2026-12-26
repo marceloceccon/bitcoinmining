@@ -1,0 +1,207 @@
+{
+  "as_of": "2026-12-26",
+  "container_20ft": {
+    "standard": "ISO 668, 20 ft general purpose, 8 ft 6 in high",
+    "external_mm": {
+      "length": 6058,
+      "width": 2438,
+      "height": 2591
+    },
+    "internal_min_mm": {
+      "length": 5898,
+      "width": 2350,
+      "height": 2350
+    },
+    "source": "https://www.hapag-lloyd.com/content/dam/website/downloads/press_and_media/publications/15211_Container_Specification_engl_Gesamt_web.pdf",
+    "document": "Hapag-Lloyd Container Specification, table of overall and minimum internal dimensions as standardised in ISO 668"
+  },
+  "rack_42u": {
+    "standard": "EIA-310: panel width 19 in (482.6 mm), rack unit 1.75 in (44.45 mm)",
+    "units": 42,
+    "unit_height_mm": 44.45,
+    "panel_width_mm": 482.6,
+    "enclosure_mm": {
+      "height": 1991,
+      "width": 600,
+      "depth": 1070
+    },
+    "source": "https://www.se.com/us/en/product/AR3100/apc-netshelter-sx-server-rack-enclosure-42u-black-1991h-x-600w-x-1070d-mm-taa/",
+    "document": "APC NetShelter SX AR3100 product page: 42U, 1991H x 600W x 1070D mm"
+  },
+  "transformers": [
+    {
+      "kva": 15,
+      "phase": 1,
+      "mount": "pole",
+      "height_mm": 762,
+      "width_mm": 711,
+      "depth_mm": 508,
+      "printed_in": "A 30, B 28, C 20",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/single-phase-overhead-transformers-catalog-ca201001en.pdf",
+      "document": "Eaton Cooper Power series CA201001EN, single-phase overhead, table 1 (75 kV BIL and below)"
+    },
+    {
+      "kva": 25,
+      "phase": 1,
+      "mount": "pole",
+      "height_mm": 787,
+      "width_mm": 762,
+      "depth_mm": 559,
+      "printed_in": "A 31, B 30, C 22",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/single-phase-overhead-transformers-catalog-ca201001en.pdf",
+      "document": "Eaton Cooper Power series CA201001EN, single-phase overhead, table 1 (75 kV BIL and below)"
+    },
+    {
+      "kva": 37.5,
+      "phase": 1,
+      "mount": "pole",
+      "height_mm": 838,
+      "width_mm": 787,
+      "depth_mm": 610,
+      "printed_in": "A 33, B 31, C 24",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/single-phase-overhead-transformers-catalog-ca201001en.pdf",
+      "document": "Eaton Cooper Power series CA201001EN, single-phase overhead, table 1 (75 kV BIL and below)"
+    },
+    {
+      "kva": 50,
+      "phase": 1,
+      "mount": "pad",
+      "height_mm": 610,
+      "width_mm": 813,
+      "depth_mm": 838,
+      "printed_in": "A 24, B 32, C 33",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/single-phase-pad-mounted-distribution-transformers-catalog-ca201002en.pdf",
+      "document": "Eaton Cooper Power series CA201002EN, single-phase pad-mounted (Shrubline), table 1"
+    },
+    {
+      "kva": 75,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1270,
+      "width_mm": 1727,
+      "depth_mm": 991,
+      "printed_in": "A 50, B 68, C 39",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 112.5,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1270,
+      "width_mm": 1727,
+      "depth_mm": 1245,
+      "printed_in": "A 50, B 68, C 49",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 150,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1270,
+      "width_mm": 1727,
+      "depth_mm": 1245,
+      "printed_in": "A 50, B 68, C 49",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 225,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1270,
+      "width_mm": 1829,
+      "depth_mm": 1295,
+      "printed_in": "A 50, B 72, C 51",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 300,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1270,
+      "width_mm": 1829,
+      "depth_mm": 1295,
+      "printed_in": "A 50, B 72, C 51",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 500,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1270,
+      "width_mm": 2261,
+      "depth_mm": 1346,
+      "printed_in": "A 50, B 89, C 53",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 750,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1626,
+      "width_mm": 2261,
+      "depth_mm": 1448,
+      "printed_in": "A 64, B 89, C 57",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 1000,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1626,
+      "width_mm": 2261,
+      "depth_mm": 1499,
+      "printed_in": "A 64, B 89, C 59",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 1500,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1854,
+      "width_mm": 2261,
+      "depth_mm": 2184,
+      "printed_in": "A 73, B 89, C 86",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 2000,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1854,
+      "width_mm": 1829,
+      "depth_mm": 2210,
+      "printed_in": "A 73, B 72, C 87",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    },
+    {
+      "kva": 2500,
+      "phase": 3,
+      "mount": "pad",
+      "height_mm": 1854,
+      "width_mm": 1829,
+      "depth_mm": 2515,
+      "printed_in": "A 73, B 72, C 99",
+      "source": "https://www.eaton.com/content/dam/eaton/products/medium-voltage-power-distribution-control-systems/cooper-power-series-transformers/three-phase-pad-mounted-compartmental-type-transformer-ca202003en.pdf",
+      "document": "Eaton Cooper Power series CA202003EN, three-phase pad-mounted, table 7 (aluminum windings)"
+    }
+  ],
+  "transformer_note": "Catalog outline dimensions, which Eaton marks as for reference only and not for construction. Inches converted at 25.4 mm.",
+  "pv_module_400w": {
+    "length_mm": 1722,
+    "width_mm": 1134,
+    "thickness_mm": 35,
+    "watts": 400,
+    "source": "https://sharp.co.uk/400-wp-mono-nujc400b",
+    "document": "Sharp NU-JC400B product page: 1,722 x 1,134 x 35 mm"
+  }
+}
