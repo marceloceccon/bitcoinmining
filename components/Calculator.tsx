@@ -7,7 +7,7 @@ import { useFarmStore } from "@/lib/store";
 import { useCalculation } from "@/lib/apiClient";
 import { useUiStore } from "@/lib/uiStore";
 import { formatHashRate, formatPower, formatUsd } from "@/lib/utils";
-import FarmSchematic from "@/components/FarmSchematic";
+import FarmHero from "@/components/FarmHero";
 import Metric from "@/components/ui/Metric";
 import Tabs, { panelId, tabId, type TabItem } from "@/components/ui/Tabs";
 import Dialog from "@/components/ui/Dialog";
@@ -105,17 +105,7 @@ export default function Calculator() {
             </Button>
           </div>
         </div>
-        <div className="panel p-3">
-          <div className="flex justify-between px-1 pb-1">
-            <span className="label">Live farm schematic</span>
-            {report && (
-              <span className="label">
-                {formatPower(report.totalPowerKw)} · {formatHashRate(report.totalHashRateThs)}
-              </span>
-            )}
-          </div>
-          <FarmSchematic config={config} report={report} />
-        </div>
+        <FarmHero config={config} report={report} />
       </section>
 
       {/* Headline figures */}

@@ -752,3 +752,34 @@ Claude SEO (AgriciDaniel/claude-seo) was already installed at the latest release
 - Cause: OpenNext matches `has: host` with an unanchored `new RegExp(value)`, so `bitcoinminingfarmcalculator.com` also matched `www.…`. `next start` anchors the match, and the workerd check sent Host `127.0.0.1`, so neither caught it.
 - Mitigation: rolled the Worker back to version `f3f4392b` (2026-10-05) via the API. `www` was back to 200 within seconds.
 - Fix (`fix/apex-redirect-loop`): the anchored value `^bitcoinminingfarmcalculator\\.com$`, plus a regression test that applies OpenNext's and Next's matching to the real config. It fails on the old config. Re-verified with workerd using real Host headers: `www` returns 200 on every path, and the apex 308s to www.
+
+---
+
+## 12. 3D twin (2026-12-26, branch `feat/3d-twin`)
+
+Goal: the farm the calculator designs, drawn to scale in three.js. In the user's words, "mesmerizing and engineering accurate".
+
+**Decisions (asked 2026-12-26, all answered "A")**
+- **Shape and placement:** a living twin inside the product. It replaces the hero schematic and opens into a full-screen route (`/farm`) with the calculator's inputs as a HUD and a clock (time of day at the pinned site; the forecast played month by month through the next halving).
+- **When to-scale 3D contradicts the engine:** add a physical layer (sourced dimensions, layout, fit checks) and leave the money alone. Existing outputs and golden fixtures stay identical; contradictions show as warnings.
+- **The Control Room brief:** it binds on the homepage (no ambient motion; Lighthouse, axe and mobile bars hold). The full-screen route gets cinematic licence: real sun and sky for the site, camera moves, a thermal-camera view, desktop-first.
+
+**Rules for this work**
+- The scene always shows the engine's counts. What doesn't fit is drawn and flagged, never silently corrected.
+- `lib/twin/*` is pure and imports no three.js: it is unit-tested, and the homepage bundle uses it before any 3D code loads.
+- Every figure the engine already computes is read from `FarmReport`; nothing is recomputed for display. The physical layer stays out of `computeFarmReport`, the REST API and MCP.
+- No dimension is written from memory. Each has a source and a date in `data/`, or it is a labelled form-factor estimate.
+- No engine file in `lib/`, no existing `data/*.json`, nothing in `tests/golden/` and not `public/openapi.json` may change.
+
+**Tasks**
+- [x] Spike: lazy canvas in the hero behind a capability gate; SVG stays first paint and fallback. Checked against the unchanged baseline: e2e 81 passed, `/` first load 219 → 220 kB (three.js in its own chunk), mobile Lighthouse 100/100/96/100 → 99/100/96/100.
+- [ ] Physical data: miner dimensions per catalog id, container, rack and transformer envelopes, each with a source
+- [ ] `lib/twin`: layout, fit checks, flows, sun position, forecast timeline, text alternative; unit tests and layout fixtures
+- [ ] Scene renderer shared by the hero and `/farm`
+- [ ] Hero: engine-driven flows only, fixed camera, both themes, no pointer capture
+- [ ] `/farm`: HUD on the shared stores, clock, sun and sky, camera moves, thermal / airflow / power views, reduced motion
+- [ ] e2e and axe for both; SEO wiring (metadata, sitemap, nav)
+- [ ] Docs: ARCHITECTURE section, `data/README.md` sources, README, `tests/README.md`
+
+### Review
+(filled in at the end)
