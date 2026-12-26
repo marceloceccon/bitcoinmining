@@ -213,7 +213,7 @@ export function thermalStreams(flows: SiteFlows) {
     intake: flows.ambientC,
     exhaust: flows.exhaustC,
     airMiner: flows.ambientC + flows.airDeltaT / 2,
-    /** Coolant is drawn from the design ambient, the lowest a dry cooler can bring it to */
+    /** Coolant is drawn from the design ambient: a floor a dry cooler approaches and never reaches (the catalog states no approach to add) */
     supply: flows.ambientC,
     ret: flows.ambientC + rise,
     liquidMiner: flows.ambientC + rise / 2,

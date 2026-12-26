@@ -132,7 +132,8 @@ test('/farm edits the same farm as the calculator, and the model flags what does
   await expect(readout(page)).toContainText('rack bays');
   // The calculator shows the farm that was edited here.
   await page.getByRole('link', { name: 'Calculator', exact: true }).first().click();
-  await expect(page.getByRole('region', { name: 'Farm summary' })).toContainText('67.50 PH/s');
+  // Leaving the 3D page while other workers also render WebGL in software can take longer than the default wait
+  await expect(page.getByRole('region', { name: 'Farm summary' })).toContainText('67.50 PH/s', { timeout: 30_000 });
   expect(errors).toEqual([]);
 });
 
@@ -153,6 +154,23 @@ test('/farm clocks: a linked hour, the thermal legend and the forecast through t
   await expect(page.getByTestId('forecast-detail')).toContainText('Subsidy 1.563 BTC');
   await page.getByRole('button', { name: 'Today', exact: true }).click();
   await expect(page.getByTestId('forecast-readout')).toHaveText('Today');
+  expect(errors).toEqual([]);
+});
+
+test('/farm opens on the hour, view and camera position its link names', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/farm?t=12&view=thermal&cam=inside');
+  await expect(page.getByTestId('sun-readout')).toContainText('12:00 solar');
+  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Thermal' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Design-day temperatures')).toBeVisible();
+  // Inside the container the camera looks away from the grid pole, so its label is off screen;
+  // from the overview it is in the picture. A label is shown only while its point is in view.
+  await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+  const grid = page.locator('[data-label="grid"]');
+  await expect(page.locator('[data-label="housing"]')).toBeVisible({ timeout: 30_000 });
+  await expect(grid).toBeHidden();
+  await page.getByRole('group', { name: 'Camera position' }).getByRole('button', { name: 'Overview' }).click();
+  await expect(grid).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);
 });
 
@@ -193,7 +211,7 @@ test.describe('with a graphics card', () => {
     expect(errors).toEqual([]);
   });
 
-  test('/farm keeps moving: the orbit turns the picture until it is switched off', async ({ page, isMobile }) => {
+  test('/farm keeps moving: the orbit turns the camera until it is switched off', async ({ page, isMobile }) => {
     test.skip(isMobile, 'small screens get the held frame');
     const errors = collectErrors(page);
     await asGraphicsCard(page);
@@ -203,10 +221,22 @@ test.describe('with a graphics card', () => {
     const orbit = page.getByRole('button', { name: 'Orbit' });
     await expect(orbit).toBeEnabled();
     await expect(orbit).toHaveAttribute('aria-pressed', 'true');
-    await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 30_000 });
-    const before = await canvas.screenshot();
-    await page.waitForTimeout(1500);
-    expect((await canvas.screenshot()).equals(before)).toBe(false);
+    // Fans and particles move in any case, so the picture proves nothing about the camera.
+    // A label sits on a fixed point of the site: it moves on screen only when the camera does.
+    const label = page.locator('[data-label="grid"]');
+    await expect(label).toBeVisible({ timeout: 30_000 });
+    const left = async () => (await label.boundingBox())!.x;
+    const drift = async (ms: number) => {
+      const from = await left();
+      await page.waitForTimeout(ms);
+      return Math.abs((await left()) - from);
+    };
+    // Software frames are slow, so the turn per second is small here: ask only that it keeps turning
+    await expect.poll(() => drift(1200), { message: 'orbit on', timeout: 20_000 }).toBeGreaterThan(0.3);
+    await orbit.click();
+    await expect(orbit).toHaveAttribute('aria-pressed', 'false');
+    // The camera eases to rest, then stays exactly where it is
+    await expect.poll(() => drift(1200), { message: 'orbit off', timeout: 20_000 }).toBe(0);
     // Shadows are switched with the view: both ways must rebuild the scene without an error
     const views = page.getByRole('group', { name: 'View' });
     await views.getByRole('button', { name: 'Thermal' }).click();

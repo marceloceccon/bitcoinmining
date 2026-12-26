@@ -6,7 +6,7 @@ import { layoutSite } from '@/lib/twin/layout';
 import { buildSceneModel, particleShares, type EmitterKind, type SceneModel } from '@/lib/twin/scene';
 import { thermalPalette, thermalRange, thermalStreams, thermalColor, DAYLIGHT_PALETTE, THERMAL_NEUTRAL, modePalette } from '@/components/twin/palette';
 import { atmosphere } from '@/components/twin/atmosphere';
-import { CAMERA_PRESETS, padFrame, presetView } from '@/lib/twin/camera';
+import { CAMERA_PRESETS, minersBox, padFrame, presetView } from '@/lib/twin/camera';
 import { CONTAINER_FLOOR } from '@/lib/twin/physical';
 import { sunDirection, sunPosition } from '@/lib/twin/sun';
 import { turnHalf } from '@/lib/twin/camera';
@@ -165,6 +165,29 @@ describe('named camera positions', () => {
     expect(Math.abs(view.position[0] - unit.center[0])).toBeLessThan(unit.size[0] / 2);
     expect(view.position[2]).toBeCloseTo(unit.center[2], 6);
     expect(view.position[1]).toBeCloseTo(CONTAINER_FLOOR + 1.6, 6);
+  });
+
+  it('"inside" on a rack farm looks at the miners that are there, from the cold side', () => {
+    for (const id of ['home', 'garage'] as const) {
+      const layout = layoutOf(id);
+      const [unit] = layout.housing;
+      const box = minersBox(unit)!;
+      const view = presetView(layout, 'inside', 16 / 9, 32, { sides: 0.36, bottom: 0.2 });
+      // The bay is built for 50, so its few miners sit at one end: the view is centred on them, not on the bay
+      for (const axis of [0, 2]) {
+        expect(view.target[axis]).toBeGreaterThanOrEqual(box.min[axis]);
+        expect(view.target[axis]).toBeLessThanOrEqual(box.max[axis]);
+      }
+      const back = [view.position[0] - view.target[0], view.position[2] - view.target[2]];
+      expect(back[0] * unit.exhaust[0] + back[1] * unit.exhaust[1]).toBeLessThan(0);
+      expect(view.position[1]).toBeGreaterThan(0.5);
+    }
+    // One miner is framed closer than ten
+    const reach = (id: 'home' | 'garage') => {
+      const view = presetView(layoutOf(id), 'inside', 16 / 9, 32);
+      return Math.hypot(view.position[0] - view.target[0], view.position[1] - view.target[1], view.position[2] - view.target[2]);
+    };
+    expect(reach('home')).toBeLessThan(reach('garage'));
   });
 
   it('"heat" frames the dry coolers when there are any', () => {

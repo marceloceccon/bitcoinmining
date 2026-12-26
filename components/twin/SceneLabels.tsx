@@ -31,6 +31,7 @@ const SceneLabels = forwardRef<HTMLDivElement, { labels: Label[] }>(function Sce
       {labels.map((label) => (
         <div
           key={label.key}
+          data-label={label.key}
           style={{ visibility: "hidden" }}
           className={cn(
             "absolute left-0 top-0 select-none whitespace-nowrap rounded border border-line bg-surface px-1.5 py-0.5 text-center font-mono text-[10px] leading-tight text-fg will-change-transform",

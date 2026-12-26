@@ -118,7 +118,8 @@ function ThermalLegend({ layout }: { layout: SiteLayout }) {
         ))}
       </div>
       <p className="font-mono text-[11px] leading-snug text-fg-2">
-        {marks.map((mark) => `${mark.label} ${formatNumber(mark.at, 1)} °C${mark.at > max ? " (off the scale)" : ""}`).join(" · ")}. Grey parts have no temperature in the model.
+        {marks.map((mark) => `${mark.label} ${formatNumber(mark.at, 1)} °C${mark.at > max ? " (off the scale)" : ""}`).join(" · ")}.
+        {layout.flows.liquidHeatKw > 0 && " Coolant is shown at its coldest: supplied at the ambient, which a dry cooler approaches but never reaches."} Grey parts have no temperature in the model.
       </p>
     </div>
   );

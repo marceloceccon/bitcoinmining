@@ -784,7 +784,7 @@ Goal: the farm the calculator designs, drawn to scale in three.js. In the user's
 ### Review
 **What was built**
 - `data/minerDimensions.json` (90 rows: 74 from the maker's own document for the model, 4 from a sibling's, 2 from a reseller listing, 10 labelled estimates) and `data/siteEquipment.json`.
-- `lib/twin/`: `physical`, `layout`, `checks`, `flows`, `sun`, `timeline`, `camera`, `scene`, `describe`, `capability`. Pure, no three.js, 78 unit tests.
+- `lib/twin/`: `physical`, `layout`, `checks`, `flows`, `sun`, `timeline`, `camera`, `scene`, `labels`, `describe`, `capability`. Pure, no three.js, 85 unit tests.
 - `components/twin/`: one scene (`SiteScene`) drawn by the hero (`HeroTwin`, page tokens, fixed camera) and by `/farm` (`FarmStage` + `FarmExperience`: sky and sun, camera positions, four views, HUD, two clocks).
 - The engine, the existing catalogs, the golden fixtures and `public/openapi.json` are untouched.
 
@@ -798,10 +798,14 @@ Goal: the farm the calculator designs, drawn to scale in three.js. In the user's
 **Decisions made while building**
 - The 3D library's HTML label helper threw on removal (a React `removeChild` error), so labels are the page's own elements, positioned by the scene each frame. Labels that would cover each other slide apart (`lib/twin/labels.ts`), and their leader lines are drawn on the same page layer so they still meet.
 - The hero's Schematic / 3D switch appears after load; its row has a fixed height on wide screens so the page does not move (it shifted 13 px before this, a layout shift of 0.06 that the mobile Lighthouse run could not see).
+- The thermal view draws coolant supply at the design ambient, a floor a dry cooler approaches and never reaches (the catalog states no approach temperature). The legend says the coolant is shown at its coldest.
+- The Inside camera on a rack farm aims at the miners that are there: a bay built for 50 holding 10 is mostly air, and the bay's own centre put them at the edge of the view.
 - A browser that renders WebGL in software gets `/farm` as a held frame (the same as reduced motion): camera positions, drags and view changes redraw it, nothing animates. That is what keeps the page usable without a graphics card.
 - The forecast clock uses the saved projection settings. A horizon that ends before the next halving is extended to pass it (never shortened; a target-price scenario keeps its own), and the extension is local to `/farm`.
 - Southern sites: the site keeps its orientation (front to the equator) and the sun's compass direction is turned half round, which is the same geometry as turning the site.
 - Cables, pipes, pulses, fence and poles are drawing conventions; ARCHITECTURE.md section 23 lists them as not to scale.
+
+**Last results** (2026-12-26): lint and typecheck clean; 739 unit tests; e2e 116 passed, 4 skipped; no diff against `main` in the engine, the existing catalogs, the golden fixtures or `public/openapi.json`. Mobile Lighthouse: `/` 100 / 100 / 96 / 100 (LCP 0.9 s, TBT 80-90 ms, CLS 0.003); `/farm` 73 / 100 / 96 / 100 under software rendering (TBT about 1.5 s).
 
 **Not verified**
 - Frame rate on a real GPU: this environment renders WebGL in software only. Measured instead: 23 draw calls / 4k triangles (Small Farm), 23 / 38k (Industrial), 29 / 260k (12,000 miners in 48 containers), all without shadows.

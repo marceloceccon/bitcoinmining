@@ -3,7 +3,7 @@
  * stand, at a given compass direction and height, so a box fills the view.
  */
 import { CONTAINER_FLOOR } from './physical';
-import type { Placed, SiteBounds, SiteLayout, V3 } from './types';
+import type { HousingUnit, Placed, SiteBounds, SiteLayout, V3 } from './types';
 
 export interface CameraView {
   position: V3;
@@ -84,6 +84,32 @@ export function boundsOf(items: Placed[]): SiteBounds | null {
   return { min, max };
 }
 
+/**
+ * The box around the miners that actually stand in a housing unit. A bay
+ * holding ten of its fifty is mostly air, so its own box is the wrong thing to
+ * look at. Slots fill a column level by level, then the next column.
+ */
+export function minersBox(unit: HousingUnit): SiteBounds | null {
+  const min: [number, number, number] = [Infinity, Infinity, Infinity];
+  const max: [number, number, number] = [-Infinity, -Infinity, -Infinity];
+  for (const grid of unit.grids) {
+    if (grid.count <= 0 || grid.overflow) continue;
+    const reach = Math.max(grid.dims.length, grid.dims.width, grid.dims.height) / 2;
+    const lastColumn = Math.ceil(grid.count / grid.levels) - 1;
+    const lastLevel = Math.min(grid.levels, grid.count) - 1;
+    for (const column of [0, lastColumn]) {
+      for (const level of [0, lastLevel]) {
+        for (let axis = 0; axis < 3; axis += 1) {
+          const at = grid.origin[axis] + grid.colStep[axis] * column + grid.levelStep[axis] * level;
+          min[axis] = Math.min(min[axis], at - reach);
+          max[axis] = Math.max(max[axis], at + reach);
+        }
+      }
+    }
+  }
+  return Number.isFinite(min[0]) ? { min, max } : null;
+}
+
 /** The fenced pad up to a little over the tallest equipment (the utility pole is left to run out of the frame). */
 export function padFrame(layout: SiteLayout, headroom = 2.2): SiteBounds {
   const { center, size } = layout.fence;
@@ -129,12 +155,12 @@ export function presetView(layout: SiteLayout, preset: CameraPreset, aspect: num
         target: [unit.center[0] + unit.size[0] / 2, eye - 0.35, unit.center[2]],
       };
     }
-    // In the cold aisle, facing the intake side of the first bay.
+    // Racks: from the cold side, a little to one side, close enough that the miners standing in the first bay fill the view.
+    const box = minersBox(unit);
+    if (!box) return overview();
     const [ex, ez] = unit.exhaust;
-    return {
-      position: [unit.center[0] - ex * 3.2 + ez * 1.4, 1.7, unit.center[2] - ez * 3.2 + ex * 1.4],
-      target: [unit.center[0], unit.size[1] * 0.5, unit.center[2]],
-    };
+    const towardsIntake = (Math.atan2(-ex, -ez) * 180) / Math.PI;
+    return frame(box, { azimuth: towardsIntake - 28, elevation: 12 }, 1.35);
   }
   if (preset === 'power') {
     const yard: Placed[] = [...layout.transformers.filter((unit) => unit.mount === 'pad'), ...layout.panels];

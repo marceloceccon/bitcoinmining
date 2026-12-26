@@ -488,6 +488,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
     labels.push({
       key: 'solar',
       position: [layout.solar.center[0], layout.solar.size[1] + 1.5, layout.solar.center[2] + layout.solar.size[2] / 2],
+      anchor: [layout.solar.center[0], layout.solar.size[1], layout.solar.center[2] + layout.solar.size[2] / 2],
       title: `${formatNumber(layout.solar.panels)} solar panels`,
       detail: `${formatNumber(layout.solar.areaM2)} m²`,
       tone: 'good',
