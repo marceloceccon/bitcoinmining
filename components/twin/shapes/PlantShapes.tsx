@@ -14,7 +14,7 @@ import { type Box, coolerLegs, dryCoolerFanSpots, exhaustWallFrame, pipeStands, 
 import { siteShelving } from "@/lib/twin/shelving";
 import type { DryCoolerUnit, FanUnit, MinerGrid, Placed, SiteLayout, TransformerUnit, V3 } from "@/lib/twin/types";
 import type { Finish, Role } from "./finish";
-import { blockGeometry } from "./models";
+import { blockGeometry, type MinerDetail } from "./models";
 import {
   CABINET_ROLES,
   cabinetGeometry,
@@ -87,10 +87,12 @@ interface BatchProps<T> {
   receive?: boolean;
   /** One colour per item, for a part coloured per instance */
   colors?: string[];
+  /** False for what stands behind closed walls: it is neither drawn nor does it cast a shadow */
+  visible?: boolean;
 }
 
 /** One instanced mesh: the same model at many places. */
-function Batch<T>({ geometry, materials, items, write, cast = true, receive = true, colors }: BatchProps<T>) {
+function Batch<T>({ geometry, materials, items, write, cast = true, receive = true, colors, visible = true }: BatchProps<T>) {
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
@@ -108,7 +110,7 @@ function Batch<T>({ geometry, materials, items, write, cast = true, receive = tr
   }, [items, write, colors, invalidate]);
   if (items.length === 0) return null;
   // The material is a prop and not a constructor argument: a new finish then changes the surface and leaves the instances alone.
-  return <instancedMesh key={items.length} ref={ref} args={[geometry, undefined, items.length]} material={materials} castShadow={cast} receiveShadow={receive} />;
+  return <instancedMesh key={items.length} ref={ref} args={[geometry, undefined, items.length]} material={materials} visible={visible} castShadow={cast} receiveShadow={receive} />;
 }
 
 const placeOnGround = (item: Placed, matrix: Matrix4) => matrix.compose(P.set(item.center[0], 0, item.center[2]), Q.setFromAxisAngle(Y_AXIS, item.yaw), ONE);
@@ -130,10 +132,10 @@ const BLOCK = {
   deck: "#a3a9ae",
 } as const;
 
-function Blocks({ boxes, role, color, finish, cast = true }: { boxes: Box[]; role: Role; color: string; finish: Finish; cast?: boolean }) {
+function Blocks({ boxes, role, color, finish, cast = true, visible = true }: { boxes: Box[]; role: Role; color: string; finish: Finish; cast?: boolean; visible?: boolean }) {
   const geometry = shape(`block|${color}`, () => blockGeometry(color));
   const [material] = finish.of([role]);
-  return <Batch geometry={geometry} materials={material} items={boxes} write={placeBox} cast={cast} />;
+  return <Batch geometry={geometry} materials={material} items={boxes} write={placeBox} cast={cast} visible={visible} />;
 }
 
 // ---- Electrical yard
@@ -310,27 +312,27 @@ function Air({ layout, model, finish, still }: { layout: SiteLayout; model: Scen
 
 // ---- Shelving and liquid-cooled miners
 
-function Shelving({ layout, finish }: { layout: SiteLayout; finish: Finish }) {
+function Shelving({ layout, finish, visible }: { layout: SiteLayout; finish: Finish; visible: boolean }) {
   const steel = useMemo(() => siteShelving(layout), [layout]);
   return (
     <>
-      <Blocks boxes={steel.posts} role="steel" color={BLOCK.upright} finish={finish} />
-      <Blocks boxes={steel.beams} role="steel" color={BLOCK.beam} finish={finish} cast={false} />
-      <Blocks boxes={steel.decks} role="shelf" color={BLOCK.deck} finish={finish} />
+      <Blocks boxes={steel.posts} role="steel" color={BLOCK.upright} finish={finish} visible={visible} />
+      <Blocks boxes={steel.beams} role="steel" color={BLOCK.beam} finish={finish} cast={false} visible={visible} />
+      <Blocks boxes={steel.decks} role="shelf" color={BLOCK.deck} finish={finish} visible={visible} />
     </>
   );
 }
 
-function LiquidBatch({ grids, materials }: { grids: MinerGrid[]; materials: Material[] }) {
+function LiquidBatch({ grids, materials, visible, detail }: { grids: MinerGrid[]; materials: Material[]; visible: boolean; detail: MinerDetail }) {
   const { width, height, length } = grids[0].dims;
-  const geometry = shape(`liquid-miner|${mm(width)}x${mm(height)}x${mm(length)}`, () => liquidMinerGeometry({ width, height, length }));
+  const geometry = shape(`liquid-miner|${mm(width)}x${mm(height)}x${mm(length)}|${detail}`, () => liquidMinerGeometry({ width, height, length }, detail));
   const slots = useMemo(() => grids.flatMap((grid) => Array.from({ length: grid.count }, (_, slot) => ({ at: minerSlotPosition(grid, slot), yaw: grid.yaw }))), [grids]);
   const place = useCallback((slot: { at: V3; yaw: number }, matrix: Matrix4) => matrix.compose(P.set(slot.at[0], slot.at[1], slot.at[2]), Q.setFromAxisAngle(Y_AXIS, slot.yaw), ONE), []);
-  return <Batch geometry={geometry} materials={materials} items={slots} write={place} />;
+  return <Batch geometry={geometry} materials={materials} items={slots} write={place} visible={visible} />;
 }
 
 /** Liquid-cooled miners with their couplings, one batch per size. */
-function LiquidMiners({ layout, finish }: { layout: SiteLayout; finish: Finish }) {
+function LiquidMiners({ layout, finish, visible, detail }: { layout: SiteLayout; finish: Finish; visible: boolean; detail: MinerDetail }) {
   const batches = useMemo(() => {
     const grids = layout.housing.flatMap((unit) => unit.grids).filter((grid) => !grid.overflow && grid.cooling === "liquid" && grid.count > 0);
     return grouped(grids, (grid) => `${grid.dims.width}|${grid.dims.height}|${grid.dims.length}`);
@@ -339,7 +341,7 @@ function LiquidMiners({ layout, finish }: { layout: SiteLayout; finish: Finish }
   return (
     <>
       {batches.map(([key, grids]) => (
-        <LiquidBatch key={key} grids={grids} materials={materials} />
+        <LiquidBatch key={key} grids={grids} materials={materials} visible={visible} detail={detail} />
       ))}
     </>
   );
@@ -449,15 +451,18 @@ export interface PlantShapesProps {
   model: SceneModel;
   finish: Finish;
   still: boolean;
+  /** Whether anyone can see what stands inside the housing: always in a rack room, in containers only when they are open or the camera is in one */
+  housed: boolean;
+  minerDetail: MinerDetail;
 }
 
-export default function PlantShapes({ layout, model, finish, still }: PlantShapesProps) {
+export default function PlantShapes({ layout, model, finish, still, housed, minerDetail }: PlantShapesProps) {
   return (
     <>
       <Yard layout={layout} finish={finish} />
       <Air layout={layout} model={model} finish={finish} still={still} />
-      <Shelving layout={layout} finish={finish} />
-      <LiquidMiners layout={layout} finish={finish} />
+      <Shelving layout={layout} finish={finish} visible={housed} />
+      <LiquidMiners layout={layout} finish={finish} visible={housed} detail={minerDetail} />
       <Runs layout={layout} finish={finish} />
       <Field layout={layout} model={model} finish={finish} />
     </>

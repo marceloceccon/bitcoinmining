@@ -16,7 +16,7 @@ import { CONTAINER, CONTAINER_FLOOR } from "@/lib/twin/physical";
 import type { SceneModel } from "@/lib/twin/scene";
 import type { FanUnit, HousingUnit, MinerGrid, SiteLayout } from "@/lib/twin/types";
 import type { Finish } from "./finish";
-import { AIR_MINER_ROLES, airMinerGeometry, CONTAINER_BODY_ROLES, CONTAINER_LID_ROLES, containerGeometry, type ContainerGeometry } from "./models";
+import { AIR_MINER_ROLES, airMinerGeometry, CONTAINER_BODY_ROLES, CONTAINER_LID_ROLES, containerGeometry, type ContainerGeometry, type MinerDetail, minerDetail } from "./models";
 import PlantShapes from "./PlantShapes";
 
 const M = new Matrix4();
@@ -153,20 +153,17 @@ function FanBoxes({ fans, finish }: { fans: FanUnit[]; finish: Finish }) {
 const minerShapes = new Map<string, BufferGeometry>();
 const sizeKey = (grid: MinerGrid) => `${grid.dims.width}|${grid.dims.height}|${grid.dims.length}`;
 
-/** Past this many air-cooled miners the scene draws the lean one: outline and fan ends, without what only shows close up. */
-export const LEAN_MINERS_FROM = 1500;
-
-function MinerBatch({ grids, materials, visible, lean }: { grids: MinerGrid[]; materials: Material[]; visible: boolean; lean: boolean }) {
-  const key = `${sizeKey(grids[0])}|${lean ? "lean" : "full"}`;
+function MinerBatch({ grids, materials, visible, detail }: { grids: MinerGrid[]; materials: Material[]; visible: boolean; detail: MinerDetail }) {
+  const key = `${sizeKey(grids[0])}|${detail}`;
   const geometry = useMemo(() => {
     let shape = minerShapes.get(key);
     if (!shape) {
       const [width, height, length] = key.split("|").map(Number);
-      shape = airMinerGeometry({ width, height, length }, lean);
+      shape = airMinerGeometry({ width, height, length }, detail);
       minerShapes.set(key, shape);
     }
     return shape;
-  }, [key, lean]);
+  }, [key, detail]);
   const count = grids.reduce((total, grid) => total + grid.count, 0);
   const ref = useRef<InstancedMesh>(null);
   const invalidate = useThree((state) => state.invalidate);
@@ -197,10 +194,11 @@ interface AirMinersProps {
   visible: boolean;
   /** 0 to 1: how much of the sky's light reaches them */
   sky: number;
+  detail: MinerDetail;
 }
 
 /** Air-cooled miners with their fans and power supplies, one batch per size. */
-function AirMiners({ grids, finish, visible, sky }: AirMinersProps) {
+function AirMiners({ grids, finish, visible, sky, detail }: AirMinersProps) {
   const invalidate = useThree((state) => state.invalidate);
   const materials = useMemo(() => {
     const made = new Map<string, MeshStandardMaterial>();
@@ -216,7 +214,6 @@ function AirMiners({ grids, finish, visible, sky }: AirMinersProps) {
     for (const material of materials) material.envMapIntensity = sky;
     invalidate();
   }, [materials, sky, invalidate]);
-  const total = grids.reduce((sum, grid) => sum + grid.count, 0);
   const batches = useMemo(() => {
     const bySize = new Map<string, MinerGrid[]>();
     for (const grid of grids) {
@@ -228,7 +225,7 @@ function AirMiners({ grids, finish, visible, sky }: AirMinersProps) {
   return (
     <>
       {batches.map(([key, batch]) => (
-        <MinerBatch key={key} grids={batch} materials={materials} visible={visible} lean={total > LEAN_MINERS_FROM} />
+        <MinerBatch key={key} grids={batch} materials={materials} visible={visible} detail={detail} />
       ))}
     </>
   );
@@ -271,9 +268,12 @@ export default function SiteShapes({ layout, model, finish, cutaway, ghost, stil
   const parts = useMemo(() => {
     const containers = layout.housing.filter((unit) => unit.kind === "container");
     const keys = new Set(containers.map((unit) => unit.key));
+    const grids = layout.housing.flatMap((unit) => unit.grids).filter((grid) => !grid.overflow);
     return {
       containers,
-      grids: layout.housing.flatMap((unit) => unit.grids).filter((grid) => !grid.overflow && grid.cooling === "air"),
+      grids: grids.filter((grid) => grid.cooling === "air"),
+      // Air- and liquid-cooled together: the frame pays for all of them.
+      detail: minerDetail(grids.reduce((total, grid) => total + grid.count, 0)),
       wallFans: layout.fans.filter((fan) => fan.fits && fan.housingKey !== null && keys.has(fan.housingKey)),
     };
   }, [layout]);
@@ -287,8 +287,8 @@ export default function SiteShapes({ layout, model, finish, cutaway, ghost, stil
     <>
       <Containers units={parts.containers} finish={finish} cutaway={cutaway} ghost={ghost} still={still} />
       <FanBoxes fans={parts.wallFans} finish={finish} />
-      <AirMiners grids={parts.grids} finish={finish} visible={seen} sky={enclosed && !cutaway ? ENCLOSED : 1} />
-      <PlantShapes layout={layout} model={model} finish={finish} still={still} />
+      <AirMiners grids={parts.grids} finish={finish} visible={seen} sky={enclosed && !cutaway ? ENCLOSED : 1} detail={parts.detail} />
+      <PlantShapes layout={layout} model={model} finish={finish} still={still} housed={seen} minerDetail={parts.detail} />
     </>
   );
 }

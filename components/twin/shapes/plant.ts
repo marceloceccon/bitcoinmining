@@ -11,7 +11,7 @@
  */
 import type { BufferGeometry } from "three";
 import type { Role } from "./finish";
-import { againstZ, alongZ, Builder, type Frame, type P3, type Rgb, rgb, shade, spun, turned } from "./models";
+import { againstZ, alongZ, Builder, type Frame, type MinerDetail, type P3, type Rgb, rgb, shade, spun, turned } from "./models";
 
 const clamp = (value: number, low: number, high: number) => Math.min(high, Math.max(low, value));
 
@@ -507,12 +507,25 @@ export const LIQUID_MINER_ROLES: Role[] = ["minerLiquid", "minerLiquidFace", "st
  * and on the end that faces the aisle two coolant couplings (cold in, warm
  * out), the power sockets and a status light. Centred on the origin, x across,
  * y up; the couplings are at -z.
+ *
+ * Past the first step of `minerDetail` it is the case with the two couplings
+ * as flat hexagons, the sockets and the light: a sixth of the triangles.
  */
-export function liquidMinerGeometry({ width, height, length }: { width: number; height: number; length: number }): BufferGeometry {
+export function liquidMinerGeometry({ width, height, length }: { width: number; height: number; length: number }, detail: MinerDetail = "full"): BufferGeometry {
   const b = new Builder();
   const hw = width / 2;
   const hh = height / 2;
   const step = Math.min(0.002, width * 0.01);
+  if (detail !== "full") {
+    // The case from the aisle face to the far end; the couplings stand on the envelope.
+    b.box([0, 0, step / 2], [width, height, length - step], HYDRO);
+    const radius = Math.min(width, height) * 0.13 * 1.35;
+    b.disc([-width * 0.3, 0, -length / 2], radius, "z-", 6, () => COLD, 2);
+    b.disc([-width * 0.06, 0, -length / 2], radius, "z-", 6, () => WARM, 2);
+    plateZ(b, -length / 2, -1, width * 0.12, width * 0.42, -hh * 0.3, hh * 0.3, SOCKET, 1);
+    plateZ(b, -length / 2, -1, width * 0.12, width * 0.18, hh * 0.55, hh * 0.72, STATUS, 3);
+    return b.build();
+  }
   const plate = Math.min(0.014, length * 0.04);
   const caseLength = length - 2 * plate;
   b.box([0, 0, 0], [width - 2 * step, height, caseLength], HYDRO);

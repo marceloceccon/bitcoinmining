@@ -372,6 +372,21 @@ const LED = rgb("#52ff8a");
 
 export const AIR_MINER_ROLES: Role[] = ["miner", "minerFace", "led", "minerBlade"];
 
+/** How much of a miner is drawn: all of it, what shows from a few metres, or what shows from across a large site */
+export type MinerDetail = "full" | "lean" | "far";
+
+/** Past this many miners the scene draws the lean one */
+export const LEAN_MINERS_FROM = 1500;
+/** Past this many, the far one */
+export const FAR_MINERS_FROM = 4000;
+
+/**
+ * The miner a site of `drawn` miners gets. The steps keep the miners of any
+ * site, up to the most the layout draws, under about 650,000 triangles a
+ * frame: detail is spent where there are few enough miners to look at one.
+ */
+export const minerDetail = (drawn: number): MinerDetail => (drawn > FAR_MINERS_FROM ? "far" : drawn > LEAN_MINERS_FROM ? "lean" : "full");
+
 /**
  * An air-cooled miner on its sourced envelope: an aluminium case for the hash
  * boards with a pair of axial fans at each end, and the power supply and
@@ -380,10 +395,13 @@ export const AIR_MINER_ROLES: Role[] = ["miner", "minerFace", "led", "minerBlade
  * hub stickers. Centred on the origin, x across, y up; air leaves at +z.
  *
  * `lean` keeps the outline and the fan ends and drops what only shows close
- * up, for farms of thousands: about a quarter of the triangles.
+ * up: under half the triangles. `far` is what a miner is from across a large
+ * site: case, supply, and a six-sided fan on each end, a sixth of the
+ * triangles. `minerDetail` says which a farm gets.
  */
-export function airMinerGeometry({ width, height, length }: MinerShape, lean = false): BufferGeometry {
+export function airMinerGeometry({ width, height, length }: MinerShape, detail: MinerDetail = "full"): BufferGeometry {
   const b = new Builder();
+  const lean = detail !== "full";
   const hw = width / 2;
   const bottom = -height / 2;
   // Tall units carry two fans above each other and the supply on top; squat ones have one fan and a thinner supply.
@@ -399,8 +417,26 @@ export function airMinerGeometry({ width, height, length }: MinerShape, lean = f
   // Printed-on detail stands a hair proud of the face it is on, inside the envelope: small units get a smaller step.
   const step = Math.min(0.002, width * 0.01);
 
-  // Case, with a recessed band along each side where the boards' heat sinks sit
-  b.box([0, caseMid, 0], [width - 2 * step, caseHeight, caseLength], ALUMINIUM);
+  if (detail === "far") {
+    const supplyMid = bottom + caseHeight + supply / 2;
+    b.box([0, caseMid, 0], [width, caseHeight, length - 4 * step], ALUMINIUM);
+    b.box([0, supplyMid, 0], [width * 0.98, supply, length * 0.96], PSU, 1);
+    b.quad([width * 0.31, supplyMid - supply * 0.09, -length * 0.48 - step], [width * 0.26, supplyMid - supply * 0.09, -length * 0.48 - step], [width * 0.26, supplyMid + supply * 0.09, -length * 0.48 - step], [width * 0.31, supplyMid + supply * 0.09, -length * 0.48 - step], LED, 2);
+    for (const end of [-1, 1] as const) {
+      // The fan frames as one dark plate over the end, and each fan a hexagon of blade and gap, on the envelope.
+      const z = end * (length / 2 - step);
+      const [left, right] = end === 1 ? [-frame / 2, frame / 2] : [frame / 2, -frame / 2];
+      b.quad([left, caseMid - (frame * fans) / 2, z], [right, caseMid - (frame * fans) / 2, z], [right, caseMid + (frame * fans) / 2, z], [left, caseMid + (frame * fans) / 2, z], FAN_FRAME, 1);
+      for (let i = 0; i < fans; i += 1) {
+        b.disc([0, caseMid + (i - (fans - 1) / 2) * frame, end * (length / 2)], frame * 0.46, end === 1 ? "z+" : "z-", 6, (sector) => (sector % 2 === 0 ? BLADE : BLADE_DARK), 3);
+      }
+    }
+    return b.build();
+  }
+
+  // Case, with a recessed band along each side where the boards' heat sinks sit. The band stands a hair proud and
+  // carries the published width; the lean miner has no band, so its case does.
+  b.box([0, caseMid, 0], [lean ? width : width - 2 * step, caseHeight, caseLength], ALUMINIUM);
   for (const side of lean ? [] : [-1, 1]) {
     b.quad(
       [side * hw, bottom + caseHeight * 0.14, side * (caseLength * 0.44)],

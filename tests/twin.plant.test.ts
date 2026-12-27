@@ -257,4 +257,15 @@ describe('liquidMinerGeometry', () => {
   it('stays light enough to draw by the thousand', () => {
     expect(triangles(liquidMinerGeometry(sizes[0]))).toBeLessThan(260);
   });
+
+  it.each(sizes.map((row) => [row.id, row] as const))('the cheaper %s keeps its published size', (_, row) => {
+    const geometry = liquidMinerGeometry(row, 'lean');
+    expectInside(geometry, [-row.width / 2, -row.height / 2, -row.length / 2], [row.width / 2, row.height / 2, row.length / 2]);
+    const box = boxOf(geometry);
+    expect(box.max.x - box.min.x).toBeCloseTo(row.width, 6);
+    expect(box.max.y - box.min.y).toBeCloseTo(row.height, 6);
+    expect(box.max.z - box.min.z).toBeCloseTo(row.length, 6);
+    expectGroups(geometry, LIQUID_MINER_ROLES);
+    expect(triangles(geometry)).toBeLessThan(triangles(liquidMinerGeometry(row)) / 4);
+  });
 });

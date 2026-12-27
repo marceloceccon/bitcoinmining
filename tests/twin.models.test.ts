@@ -6,7 +6,9 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Box3, type BufferGeometry } from 'three';
-import { airMinerGeometry, containerGeometry } from '@/components/twin/shapes/models';
+import { airMinerGeometry, containerGeometry, FAR_MINERS_FROM, LEAN_MINERS_FROM, type MinerDetail, minerDetail } from '@/components/twin/shapes/models';
+import { liquidMinerGeometry } from '@/components/twin/shapes/plant';
+import { DRAW_CAP } from '@/lib/twin/layout';
 import { skylight } from '@/components/twin/atmosphere';
 import { MINER_DIMENSION_ROWS } from '@/lib/minerDimensions';
 import { CONTAINER, CONTAINER_FLOOR } from '@/lib/twin/physical';
@@ -91,6 +93,49 @@ describe('airMinerGeometry', () => {
   it('stays light enough to draw by the hundred', () => {
     const geometry = airMinerGeometry({ width: 0.219, height: 0.293, length: 0.43 });
     expect(geometry.getAttribute('position').count / 3).toBeLessThan(400);
+  });
+
+  // The cheaper miners leave out detail, never size: the same envelope, the same four materials.
+  it.each((['lean', 'far'] as const).flatMap((detail) => sizes.map((row) => [detail, row.id, row] as const)))('the %s %s keeps its published size', (detail, _, row) => {
+    const geometry = airMinerGeometry(row, detail);
+    const box = boxOf(geometry);
+    const slack = 1e-6;
+    expect(box.max.x).toBeLessThanOrEqual(row.width / 2 + slack);
+    expect(box.min.x).toBeGreaterThanOrEqual(-row.width / 2 - slack);
+    expect(box.max.y).toBeLessThanOrEqual(row.height / 2 + slack);
+    expect(box.min.y).toBeGreaterThanOrEqual(-row.height / 2 - slack);
+    expect(box.max.z).toBeLessThanOrEqual(row.length / 2 + slack);
+    expect(box.min.z).toBeGreaterThanOrEqual(-row.length / 2 - slack);
+    expect(box.max.x - box.min.x).toBeCloseTo(row.width, 6);
+    expect(box.max.y - box.min.y).toBeCloseTo(row.height, 6);
+    expect(box.max.z - box.min.z).toBeCloseTo(row.length, 6);
+    expect(groupsCover(geometry)).toBe(true);
+    expect(geometry.groups.map((group) => group.materialIndex)).toEqual([0, 1, 2, 3]);
+  });
+});
+
+describe('minerDetail', () => {
+  const rows = MINER_DIMENSION_ROWS.map((row) => ({ id: row.id, width: row.width_mm / 1000, height: row.height_mm / 1000, length: row.length_mm / 1000 }));
+  const sizes = [...new Map(rows.map((row) => [`${row.width}|${row.height}|${row.length}`, row] as const)).values()];
+  const triangles = (geometry: BufferGeometry) => geometry.getAttribute('position').count / 3;
+
+  it('steps down as a site grows', () => {
+    expect([1, LEAN_MINERS_FROM, LEAN_MINERS_FROM + 1, FAR_MINERS_FROM, FAR_MINERS_FROM + 1, DRAW_CAP.miners].map(minerDetail)).toEqual<MinerDetail[]>(['full', 'full', 'lean', 'lean', 'far', 'far']);
+  });
+
+  // The budget the steps exist for. A frame draws every miner once, and once more when the shadows are redrawn.
+  it('keeps the miners of any site under 650,000 triangles, whatever the model and the cooling', () => {
+    const counts = [LEAN_MINERS_FROM, FAR_MINERS_FROM, DRAW_CAP.miners];
+    let most = 0;
+    for (const row of sizes) {
+      for (const count of counts) {
+        const detail = minerDetail(count);
+        most = Math.max(most, count * triangles(airMinerGeometry(row, detail)), count * triangles(liquidMinerGeometry(row, detail)));
+      }
+    }
+    expect(most).toBeLessThanOrEqual(650_000);
+    // And the steps are worth having: without them the largest site would cost several times as much.
+    expect(most).toBeLessThan((DRAW_CAP.miners * triangles(airMinerGeometry(sizes[0]))) / 3);
   });
 });
 
