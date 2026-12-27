@@ -258,6 +258,25 @@ describe('liquidMinerGeometry', () => {
     expect(triangles(liquidMinerGeometry(sizes[0]))).toBeLessThan(260);
   });
 
+  // Overlapping collars lie in one plane, and the two colours flicker through each other.
+  it.each(sizes.flatMap((row) => (['full', 'lean'] as const).map((detail) => [row.id, detail, row] as const)))('%s (%s): the cold and the warm coupling do not touch', (_, detail, row) => {
+    const geometry = liquidMinerGeometry(row, detail);
+    const position = geometry.getAttribute('position');
+    const color = geometry.getAttribute('color');
+    const group = geometry.groups.find((candidate) => LIQUID_MINER_ROLES[candidate.materialIndex!] === 'steel')!;
+    const cold: number[] = [];
+    const warm: number[] = [];
+    for (let i = group.start; i < group.start + group.count; i += 1) {
+      const lean = color.getX(i) - color.getZ(i);
+      // The steel of the nipple and the handle is grey: neither side.
+      if (lean < -0.2) cold.push(position.getX(i));
+      if (lean > 0.2) warm.push(position.getX(i));
+    }
+    expect(cold.length).toBeGreaterThan(0);
+    expect(warm.length).toBeGreaterThan(0);
+    expect(Math.max(...cold)).toBeLessThan(Math.min(...warm));
+  });
+
   it.each(sizes.map((row) => [row.id, row] as const))('the cheaper %s keeps its published size', (_, row) => {
     const geometry = liquidMinerGeometry(row, 'lean');
     expectInside(geometry, [-row.width / 2, -row.height / 2, -row.length / 2], [row.width / 2, row.height / 2, row.length / 2]);

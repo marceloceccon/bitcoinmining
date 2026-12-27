@@ -509,19 +509,20 @@ export const LIQUID_MINER_ROLES: Role[] = ["minerLiquid", "minerLiquidFace", "st
  * y up; the couplings are at -z.
  *
  * Past the first step of `minerDetail` it is the case with the two couplings
- * as flat hexagons, the sockets and the light: a sixth of the triangles.
+ * as flat hexagons, the sockets and the light: a seventh of the triangles.
  */
 export function liquidMinerGeometry({ width, height, length }: { width: number; height: number; length: number }, detail: MinerDetail = "full"): BufferGeometry {
   const b = new Builder();
   const hw = width / 2;
   const hh = height / 2;
   const step = Math.min(0.002, width * 0.01);
+  // Couplings, cold in and warm out, side by side: a collar takes less than half the distance between them.
+  const spots: [number, Rgb][] = [[-width * 0.3, COLD], [-width * 0.06, WARM]];
+  const collar = Math.min(Math.min(width, height) * 0.1755, width * 0.11);
   if (detail !== "full") {
     // The case from the aisle face to the far end; the couplings stand on the envelope.
     b.box([0, 0, step / 2], [width, height, length - step], HYDRO);
-    const radius = Math.min(width, height) * 0.13 * 1.35;
-    b.disc([-width * 0.3, 0, -length / 2], radius, "z-", 6, () => COLD, 2);
-    b.disc([-width * 0.06, 0, -length / 2], radius, "z-", 6, () => WARM, 2);
+    for (const [x, colour] of spots) b.disc([x, 0, -length / 2], collar, "z-", 6, () => colour, 2);
     plateZ(b, -length / 2, -1, width * 0.12, width * 0.42, -hh * 0.3, hh * 0.3, SOCKET, 1);
     plateZ(b, -length / 2, -1, width * 0.12, width * 0.18, hh * 0.55, hh * 0.72, STATUS, 3);
     return b.build();
@@ -534,13 +535,11 @@ export function liquidMinerGeometry({ width, height, length }: { width: number; 
   for (const end of [-1, 1]) b.box([0, 0, end * (caseLength / 2 + plate / 2 - step)], [width * 0.98, height * 0.97, plate - 2 * step], HYDRO_PLATE, 1);
   // The outer face of the plate at the aisle end; what is printed on it stands a hair proud
   const face = -(length / 2 - 2 * step);
-  // Couplings: a collar in the colour of what flows through it, round a steel nipple that ends on the envelope
-  const coupling = Math.min(width, height) * 0.13;
-  const spots: [number, Rgb][] = [[-width * 0.3, COLD], [-width * 0.06, WARM]];
+  // A collar in the colour of what flows through it, round a steel nipple that ends on the envelope
   for (const [x, colour] of spots) {
     b.within(againstZ([x, 0, face]), () => {
-      b.cyl([0, 0, 0], coupling * 1.35, step, 12, colour, 2);
-      b.cyl([0, 0, 0], coupling, 2 * step, 10, GALVANISED, 2);
+      b.cyl([0, 0, 0], collar, step, 12, colour, 2);
+      b.cyl([0, 0, 0], collar / 1.35, 2 * step, 10, GALVANISED, 2);
     });
   }
   // Power sockets and the status light
