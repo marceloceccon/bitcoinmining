@@ -218,6 +218,10 @@ test.describe('with a graphics card', () => {
       await expect(page.getByText('Live farm · to scale')).toBeVisible();
       // The schematic under it leaves the page once the 3D view has faded in
       await expect(page.getByRole('img', { name: /^Farm schematic/ })).toHaveCount(0);
+      // The check above passes when the fade starts, not when it ends: the schematic is marked aria-hidden
+      // from that moment, so a role query stops finding it. Scanned part-way through the fade, the labels
+      // are see-through and read as low contrast. Wait for the fade to end, then scan what stays on screen.
+      await expect(twin).toHaveCSS('opacity', '1');
       const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
       const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
       expect(serious.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
