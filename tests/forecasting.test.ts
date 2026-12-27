@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateForecast, scenarioBtcPrice } from '@/lib/forecasting';
+import { addMonths, generateForecast, scenarioBtcPrice } from '@/lib/forecasting';
 import { hashpriceUsdPerPhDay } from '@/lib/bitcoin';
 import type { FarmConfig, ForecastParams, MarketSnapshot } from '@/types';
 
@@ -796,5 +796,26 @@ describe('minerEconomics (comparison table / compare_miners)', () => {
     expect(e.paybackDays).toBeCloseTo(3454 / e.profitPerDayUsd, 6);
     const pricey = minerEconomics({ hash_rate_ths: 270, power_watts: 3645, price_usd: 3454 }, market, { electricityPriceKwh: 1, uptimePercent: 100, poolFeePercent: 0 });
     expect(pricey.paybackDays).toBeNull();
+  });
+});
+
+describe('Forecast month dates', () => {
+  it('a forecast that starts on the 31st shows every calendar month once', () => {
+    // Local noon, so the calendar day is the same in any time zone the tests run in
+    const start = new Date(2027, 0, 31, 12);
+    const periods = generateForecast(makeFarmConfig(10), makeParams({ months: 24 }), MARKET, start).periods;
+    const months = periods.map((period) => period.date.getFullYear() * 12 + period.date.getMonth());
+    expect(months[0]).toBe(2027 * 12 + 1); // February, not March
+    months.forEach((month, index) => expect(month).toBe(months[0] + index));
+  });
+
+  it('keeps the day of the month where the month has it, and its last day where it does not', () => {
+    const start = new Date(2027, 0, 31, 12);
+    expect(addMonths(start, 1).getDate()).toBe(28);
+    expect(addMonths(start, 2).getDate()).toBe(31);
+    expect(addMonths(start, 3).getDate()).toBe(30);
+    expect(addMonths(new Date(2027, 0, 31, 12), 13).getDate()).toBe(29); // February 2028, a leap year
+    expect(addMonths(new Date(2026, 9, 3, 12), 5).getDate()).toBe(3);
+    expect(start.getDate()).toBe(31); // the argument is not changed
   });
 });

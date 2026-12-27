@@ -56,6 +56,23 @@ function calculateDifficulty(networkHashrateEh: number): number {
 }
 
 /**
+ * `date` moved forward by whole calendar months. The day of the month is kept
+ * where the target month has it and held at that month's last day where it
+ * does not, so 31 January plus one month is the end of February. Plain
+ * `setMonth` rolls such a date over into March and a forecast that starts on
+ * the 29th to the 31st then shows a month twice and skips another.
+ */
+export function addMonths(date: Date, months: number): Date {
+  const result = new Date(date);
+  const day = result.getDate();
+  result.setDate(1);
+  result.setMonth(result.getMonth() + months);
+  const lastDay = new Date(result.getFullYear(), result.getMonth() + 1, 0).getDate();
+  result.setDate(Math.min(day, lastDay));
+  return result;
+}
+
+/**
  * Calculate ASIC degradation factor for a given year
  */
 function getDegradationFactor(monthsElapsed: number, degradationPercent: number): number {
@@ -162,8 +179,7 @@ export function generateForecast(
   const startPrice = params.startingBtcPrice ?? market.btcPriceUsd;
 
   for (let month = 1; month <= params.months; month++) {
-    const currentDate = new Date(startDate);
-    currentDate.setMonth(currentDate.getMonth() + month);
+    const currentDate = addMonths(startDate, month);
 
     // Update network hashrate (exponential growth)
     const growthFactor = Math.pow(1 + params.networkHashrateGrowthPercent / 100, month / 12);
