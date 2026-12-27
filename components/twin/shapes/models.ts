@@ -30,10 +30,18 @@ export const turned = (yaw: number, at: P3 = [0, 0, 0]): Frame => {
   const sin = Math.sin(yaw);
   return ([x, y, z]) => [at[0] + x * cos + z * sin, at[1] + y, at[2] - x * sin + z * cos];
 };
-/** Lays a part built along +y down along +z, or along +x, then shifts it. */
+/** Lays a part built along +y down along +z, -z, +x or -x, then shifts it. */
 export const alongZ = (at: P3 = [0, 0, 0]): Frame => ([x, y, z]) => [at[0] + x, at[1] - z, at[2] + y];
+export const againstZ = (at: P3 = [0, 0, 0]): Frame => ([x, y, z]) => [at[0] + x, at[1] + z, at[2] - y];
 export const alongX = (at: P3 = [0, 0, 0]): Frame => ([x, y, z]) => [at[0] + y, at[1] - x, at[2] + z];
+export const againstX = (at: P3 = [0, 0, 0]): Frame => ([x, y, z]) => [at[0] - y, at[1] + x, at[2] + z];
 export const moved = (at: P3): Frame => ([x, y, z]) => [at[0] + x, at[1] + y, at[2] + z];
+/** Turn about the z axis (a fan blade round its hub), then shift. */
+export const spun = (angle: number, at: P3 = [0, 0, 0]): Frame => {
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  return ([x, y, z]) => [at[0] + x * cos - y * sin, at[1] + x * sin + y * cos, at[2] + z];
+};
 
 /** sRGB hex to linear RGB, as vertex colours want it */
 export function rgb(hex: string): Rgb {
@@ -132,7 +140,7 @@ export class Builder {
     for (let i = 0; i < sides; i += 1) {
       const a0 = (i / sides) * Math.PI * 2;
       const a1 = ((i + 1) / sides) * Math.PI * 2;
-      if (inner > 0) this.quad(at(a0, inner), at(a1, inner), at(a1, outer), at(a0, outer), color, material);
+      if (inner > 0) this.quad(at(a0, inner), at(a0, outer), at(a1, outer), at(a1, inner), color, material);
       else this.tri(center, at(a0, outer), at(a1, outer), color, material);
     }
   }
@@ -443,5 +451,12 @@ export function airMinerGeometry({ width, height, length }: MinerShape, lean = f
       b.disc([0, y, face + end * 3 * step], radius * 0.2, axis, 10, () => STICKER, 3);
     }
   }
+  return b.build();
+}
+
+/** A unit cube in one colour, scaled per instance into bars, plates and slabs. */
+export function blockGeometry(color: string): BufferGeometry {
+  const b = new Builder();
+  b.box([0, 0, 0], [1, 1, 1], rgb(color));
   return b.build();
 }

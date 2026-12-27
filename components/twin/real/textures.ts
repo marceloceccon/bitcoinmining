@@ -221,3 +221,38 @@ export function contactShade(): CanvasTexture {
   blob = new CanvasTexture(canvas);
   return blob;
 }
+
+let mesh: CanvasTexture | null = null;
+
+/** Chain-link mesh: wires on the diagonals of a square tile, clear between them. From far off it thins to a veil. */
+export function chainLink(): CanvasTexture {
+  if (mesh) return mesh;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const image = context.createImageData(size, size);
+    for (let y = 0; y < size; y += 1) {
+      for (let x = 0; x < size; x += 1) {
+        // Distance to the nearest of the two diagonal wires through this tile, in pixels
+        const rising = Math.abs(((x - y + size * 1.5) % size) - size / 2) / Math.SQRT2;
+        const falling = Math.abs(((x + y + size / 2) % size) - size / 2) / Math.SQRT2;
+        const wire = Math.max(0, 1 - Math.min(rising, falling) / 2.2);
+        const i = (y * size + x) * 4;
+        image.data[i] = 205;
+        image.data[i + 1] = 210;
+        image.data[i + 2] = 214;
+        image.data[i + 3] = 255 * Math.min(1, wire * 1.6);
+      }
+    }
+    context.putImageData(image, 0, 0);
+  }
+  mesh = new CanvasTexture(canvas);
+  mesh.colorSpace = SRGBColorSpace;
+  mesh.wrapS = RepeatWrapping;
+  mesh.wrapT = RepeatWrapping;
+  mesh.anisotropy = 8;
+  return mesh;
+}

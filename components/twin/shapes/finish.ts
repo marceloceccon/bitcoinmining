@@ -74,7 +74,7 @@ const SURFACES: Record<Role, Surface> = {
   ceramic: { roughness: 0.28, metalness: 0 },
   pole: { roughness: 0.92, metalness: 0 },
   fanFrame: { roughness: 0.48, metalness: 0.8 },
-  rotor: { roughness: 0.4, metalness: 0.6 },
+  rotor: { roughness: 0.55, metalness: 0.25 },
   cooler: { roughness: 0.5, metalness: 0.35 },
   coolerCoil: { roughness: 0.6, metalness: 0.55 },
   steel: { roughness: 0.45, metalness: 0.85 },

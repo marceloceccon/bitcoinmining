@@ -196,7 +196,7 @@ export default function FarmStage({ layout, mode, sun, elevation, still, low, lo
           <meshStandardMaterial color={thermal ? THERMAL_NEUTRAL.dark : "#7d7964"} roughness={1} metalness={0} />
         </mesh>
       )}
-      {real && <RealSite layout={layout} cutaway={cutaway} still={still} />}
+      {real && <RealSite layout={layout} model={model} cutaway={cutaway} still={still} />}
       <SiteScene
         layout={layout}
         model={model}

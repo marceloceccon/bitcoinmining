@@ -25,7 +25,7 @@ import {
 } from "three";
 import { minerSlotPosition } from "@/lib/twin/layout";
 import { spreadLabels, type LabelBox } from "@/lib/twin/labels";
-import { buildSceneModel, type Box, type BoxRole, type Cylinder, type Label, type Rotor, type SceneModel } from "@/lib/twin/scene";
+import { buildSceneModel, runWidth, type Box, type BoxRole, type Cylinder, type Label, type Rotor, type SceneModel } from "@/lib/twin/scene";
 import type { MinerGrid, Placed, Run, SiteLayout, V3 } from "@/lib/twin/types";
 import type { Palette } from "./palette";
 import Particles from "./Particles";
@@ -478,11 +478,13 @@ export interface SiteSceneProps {
   /** Flows give off light (full-screen view) instead of being drawn as flat dots (homepage) */
   glow?: boolean;
   /**
-   * `real` leaves out what the full-screen farm's detailed parts draw in its
-   * place: the pad and its grid, container shells, floors and louvres, and the
-   * air-cooled miners. Everything else is drawn as before.
+   * `flat` draws every object as a plain box. With `shapes` the objects are
+   * left to SiteShapes, which draws them as models, and this scene keeps what
+   * is the same in every look: the pad, flows, labels, outlines and whatever
+   * carries a warning. `real` leaves out the pad and the fence's rails as
+   * well: the full-screen farm's detailed look brings its own ground.
    */
-  detail?: "flat" | "real";
+  detail?: "flat" | "shapes" | "real";
 }
 
 /**
@@ -492,28 +494,26 @@ export interface SiteSceneProps {
 export default function SiteScene({ layout, model: given, palette, still = false, labelHost, highlight, coinRate = 1, particleBudget = 2600, glow = false, detail = "flat" }: SiteSceneProps) {
   const model = useMemo(() => given ?? buildSceneModel(layout), [given, layout]);
   const real = detail === "real";
+  const shaped = detail !== "flat";
   // A self-lit palette (thermal view) is drawn matte, so a surface shows the colour its temperature maps to.
   const matte = palette.glow > 0.5;
   const { fence, solar } = layout;
   const span = Math.hypot(fence.size[0], fence.size[2]);
-  const runWidth = Math.min(0.5, Math.max(0.07, span * 0.0022));
+  const widths = useMemo(() => runWidth(layout), [layout]);
 
-  const containers = useMemo(() => layout.housing.filter((unit) => unit.kind === "container"), [layout]);
   const opaque = useMemo(() => {
     const boxes: Box[] = [];
     const roles: BoxRole[] = [];
-    // The detailed container brings its own floor and louvres.
-    const floors = new Set(real ? containers.map((unit) => `${unit.center[0]}|${unit.center[2]}`) : []);
     for (const role of OPAQUE_ROLES) {
-      if (real && role === "slat") continue;
       for (const box of model.boxes[role]) {
-        if (role === "floor" && floors.has(`${box.center[0]}|${box.center[2]}`)) continue;
+        // Drawn as models, the objects keep only their warnings here: a fan its wall has no room for.
+        if (shaped && !box.warn) continue;
         boxes.push(box);
         roles.push(role);
       }
     }
     return { boxes, roles };
-  }, [model, containers, real]);
+  }, [model, shaped]);
   const opaqueColors = useMemo(() => opaque.roles.map((role) => roleColor(role, palette)), [opaque, palette]);
 
   const grids = useMemo(() => {
@@ -536,18 +536,19 @@ export default function SiteScene({ layout, model: given, palette, still = false
         kinds.push(color);
       }
     };
-    add("grid", runWidth * 0.7, "wire");
-    add("power", runWidth, "power");
-    add("supply", runWidth * 1.5, "supply");
-    add("return", runWidth * 1.5, "ret");
+    add("grid", widths.grid, "wire");
+    add("power", widths.power, "power");
+    add("supply", widths.pipe, "supply");
+    add("return", widths.pipe, "ret");
     return { boxes, kinds };
-  }, [layout, runWidth]);
+  }, [layout, widths]);
   const runColors = useMemo(() => runs.kinds.map((kind) => palette[kind]), [runs, palette]);
 
+  const rotors = useMemo(() => (shaped ? model.rotors.filter((rotor) => rotor.warn) : model.rotors), [model, shaped]);
+
   const lines = useMemo(() => {
-    // A detailed container shows its own edges.
-    const drawn = new Set(real ? containers.map((unit) => unit.key) : []);
-    const solid = model.outlines.filter((outline) => !outline.dashed && !outline.warn && !drawn.has(outline.key));
+    // A model shows its own edges.
+    const solid = shaped ? [] : model.outlines.filter((outline) => !outline.dashed && !outline.warn);
     const flagged = model.outlines.filter((outline) => !outline.dashed && outline.warn);
     const dashed = model.outlines.filter((outline) => outline.dashed);
     const [fx, , fz] = fence.center;
@@ -567,7 +568,7 @@ export default function SiteScene({ layout, model: given, palette, still = false
       rails: pathPositions([ring(fh), ring(fh * 0.5)]),
       grid: pathPositions(grid),
     };
-  }, [model, fence, span, containers, real]);
+  }, [model, fence, span, shaped]);
 
   const marked = useMemo(() => {
     if (!highlight || highlight.length === 0) return { boxes: [] as Box[], edges: [] as number[] };
@@ -593,24 +594,32 @@ export default function SiteScene({ layout, model: given, palette, still = false
           <meshStandardMaterial color={palette.pad} roughness={0.95} metalness={0} />
         </mesh>
       )}
-      {solar && (
+      {solar && !real && (
         <mesh position={[solar.center[0], -0.04, solar.center[2]]} receiveShadow>
           <boxGeometry args={[solar.size[0] + 3, 0.08, solar.size[2] + 3]} />
           <meshStandardMaterial color={palette.pad} roughness={0.95} metalness={0} />
         </mesh>
       )}
       {!real && <Segments positions={lines.grid} color={palette.padLine} opacity={0.45} />}
-      <Segments positions={lines.rails} color={palette.fence} opacity={0.7} />
+      {!real && <Segments positions={lines.rails} color={palette.fence} opacity={0.7} />}
 
       <Boxes boxes={opaque.boxes} colors={opaqueColors} warn={palette.warn} metalness={matte ? 0 : 0.12} />
-      <Boxes boxes={model.boxes.pv} colors={palette.pv} warn={palette.warn} roughness={matte ? 1 : 0.25} metalness={matte ? 0 : 0.5} />
-      {!real && <Miners grids={grids.air} body={palette.miner} face={palette.minerFace} matte={matte} />}
-      <Miners grids={grids.liquid} body={palette.minerLiquid} face={palette.minerLiquidFace} liquid matte={matte} />
+      {!shaped && (
+        <>
+          <Boxes boxes={model.boxes.pv} colors={palette.pv} warn={palette.warn} roughness={matte ? 1 : 0.25} metalness={matte ? 0 : 0.5} />
+          <Miners grids={grids.air} body={palette.miner} face={palette.minerFace} matte={matte} />
+          <Miners grids={grids.liquid} body={palette.minerLiquid} face={palette.minerLiquidFace} liquid matte={matte} />
+        </>
+      )}
       <Miners grids={grids.overflow} body={palette.warn} matte={matte} />
-      <Rotors rotors={model.rotors} color={palette.rotor} shroud={palette.fanFrame} warn={palette.warn} still={still} />
-      <Cylinders items={model.cylinders.pole} color={palette.pole} />
-      <Cylinders items={model.cylinders.can} color={palette.transformer} />
-      <Boxes boxes={runs.boxes} colors={runColors} warn={palette.warn} opacity={palette.runOpacity} roughness={0.6} cast={false} />
+      <Rotors rotors={rotors} color={palette.rotor} shroud={palette.fanFrame} warn={palette.warn} still={still} />
+      {!shaped && (
+        <>
+          <Cylinders items={model.cylinders.pole} color={palette.pole} />
+          <Cylinders items={model.cylinders.can} color={palette.transformer} />
+          <Boxes boxes={runs.boxes} colors={runColors} warn={palette.warn} opacity={palette.runOpacity} roughness={0.6} cast={false} />
+        </>
+      )}
 
       {/* A 1.75 m figure, for scale */}
       <group position={[figure[0], 0, figure[2]]}>
@@ -628,7 +637,7 @@ export default function SiteScene({ layout, model: given, palette, still = false
       <Segments positions={lines.dashed} color={palette.edge} opacity={0.7} dashed />
 
       {/* Container shells last: see-through, so the shelves and miners inside stay visible */}
-      {!real && <Boxes boxes={model.boxes.shell} colors={palette.shell} warn={palette.warn} opacity={palette.shellOpacity} roughness={0.5} metalness={0.2} renderOrder={3} />}
+      {!shaped && <Boxes boxes={model.boxes.shell} colors={palette.shell} warn={palette.warn} opacity={palette.shellOpacity} roughness={0.5} metalness={0.2} renderOrder={3} />}
 
       <Boxes boxes={marked.boxes} colors={palette.warn} warn={palette.warn} opacity={0.16} renderOrder={5} receive={false} />
       <Segments positions={marked.edges} color={palette.warn} renderOrder={6} />

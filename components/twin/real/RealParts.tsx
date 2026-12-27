@@ -11,10 +11,12 @@ import {
   BackSide,
   BufferGeometry,
   Color,
+  DoubleSide,
   Float32BufferAttribute,
   type Matrix4,
   Mesh,
   MeshBasicMaterial,
+  MeshStandardMaterial,
   PlaneGeometry,
   PMREMGenerator,
   type PointLight,
@@ -25,11 +27,13 @@ import {
   Vector3,
   type WebGLRenderTarget,
 } from "three";
+import type { SceneModel } from "@/lib/twin/scene";
 import type { HousingUnit, Placed, SiteLayout, V3 } from "@/lib/twin/types";
 import type { Skylight } from "../atmosphere";
-import { useFinish } from "../shapes/finish";
+import { type Finish, useFinish } from "../shapes/finish";
+import { FENCE_ROLES, fenceRailsGeometry } from "../shapes/plant";
 import SiteShapes, { useInstances } from "../shapes/SiteShapes";
-import { concreteSurface, contactShade, earthSurface, gravelSurface, type Surface } from "./textures";
+import { chainLink, concreteSurface, contactShade, earthSurface, gravelSurface, type Surface } from "./textures";
 
 const Q = new Quaternion();
 const P = new Vector3();
@@ -316,6 +320,52 @@ function ContactShade({ items, strength = 0.5 }: { items: Placed[]; strength?: n
   return <instancedMesh key={items.length} ref={ref} args={[FLAT, material, items.length]} renderOrder={1} />;
 }
 
+// ---- The fence
+
+/** Size of one diamond of the fence's mesh, metres: about twice the real thing, so it still reads as mesh from across the pad */
+const LINK = 0.11;
+
+/** Chain-link mesh between the fence posts, with a rail along the top. */
+function Fence({ fence, finish }: { fence: Placed; finish: Finish }) {
+  const [width, height, depth] = fence.size;
+  const mesh = useMemo(() => {
+    const corners = [[-width / 2, depth / 2], [width / 2, depth / 2], [width / 2, -depth / 2], [-width / 2, -depth / 2]];
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const index: number[] = [];
+    corners.forEach((a, i) => {
+      const b = corners[(i + 1) % corners.length];
+      const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const base = positions.length / 3;
+      positions.push(a[0], 0, a[1], b[0], 0, b[1], b[0], height, b[1], a[0], height, a[1]);
+      uvs.push(0, 0, length / LINK, 0, length / LINK, height / LINK, 0, height / LINK);
+      index.push(base, base + 1, base + 2, base, base + 2, base + 3);
+    });
+    const geometry = new BufferGeometry();
+    geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
+    geometry.setAttribute("uv", new Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(index);
+    geometry.computeVertexNormals();
+    return geometry;
+  }, [width, height, depth]);
+  const rails = useMemo(() => fenceRailsGeometry({ width, depth, height }), [width, depth, height]);
+  const wire = useMemo(() => new MeshStandardMaterial({ map: chainLink(), transparent: true, side: DoubleSide, depthWrite: false, roughness: 0.45, metalness: 0.6 }), []);
+  useEffect(
+    () => () => {
+      mesh.dispose();
+      rails.dispose();
+    },
+    [mesh, rails],
+  );
+  useEffect(() => () => wire.dispose(), [wire]);
+  return (
+    <group position={[fence.center[0], 0, fence.center[2]]}>
+      <mesh geometry={mesh} material={wire} renderOrder={2} />
+      <mesh geometry={rails} material={finish.of(FENCE_ROLES)} castShadow />
+    </group>
+  );
+}
+
 // ---- Inside the containers
 
 /** Strength of the lamp under a container's roof, candela */
@@ -357,6 +407,7 @@ const GHOST = 0.07;
 
 export interface RealSiteProps {
   layout: SiteLayout;
+  model: SceneModel;
   /** Open the containers' front wall and roof */
   cutaway: boolean;
   /** Hold one frame: changes happen at once instead of fading */
@@ -368,7 +419,7 @@ export interface RealSiteProps {
  * and bare aluminium under the sky, on a gravel pad. SiteScene, told
  * `detail="real"`, leaves the objects and the pad out and draws the rest.
  */
-export function RealSite({ layout, cutaway, still }: RealSiteProps) {
+export function RealSite({ layout, model, cutaway, still }: RealSiteProps) {
   const { fence } = layout;
   const finish = useFinish("sky");
   const parts = useMemo(() => {
@@ -384,7 +435,8 @@ export function RealSite({ layout, cutaway, still }: RealSiteProps) {
       <GravelPad center={fence.center} size={[fence.size[0], fence.size[2]]} />
       <Aprons items={parts.containers} />
       <ContactShade items={parts.standing} />
-      <SiteShapes layout={layout} finish={finish} cutaway={cutaway} ghost={GHOST} still={still} onSeen={setSeen} />
+      <SiteShapes layout={layout} model={model} finish={finish} cutaway={cutaway} ghost={GHOST} still={still} onSeen={setSeen} />
+      <Fence fence={fence} finish={finish} />
       {parts.containers.length > 0 && <InteriorLamp unit={parts.containers[0]} on={seen} still={still} />}
     </>
   );

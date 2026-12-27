@@ -13,9 +13,11 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { BoxGeometry, type BufferGeometry, type InstancedMesh, type Material, Matrix4, type MeshStandardMaterial, Quaternion, Vector3 } from "three";
 import { minerSlotPosition } from "@/lib/twin/layout";
 import { CONTAINER, CONTAINER_FLOOR } from "@/lib/twin/physical";
+import type { SceneModel } from "@/lib/twin/scene";
 import type { FanUnit, HousingUnit, MinerGrid, SiteLayout } from "@/lib/twin/types";
 import type { Finish } from "./finish";
 import { AIR_MINER_ROLES, airMinerGeometry, CONTAINER_BODY_ROLES, CONTAINER_LID_ROLES, containerGeometry, type ContainerGeometry } from "./models";
+import PlantShapes from "./PlantShapes";
 
 const M = new Matrix4();
 const Q = new Quaternion();
@@ -113,9 +115,9 @@ function Containers({ units, finish, cutaway, ghost, still }: ContainersProps) {
   if (units.length === 0) return null;
   return (
     <>
-      <instancedMesh key={`body-${units.length}`} ref={body} args={[parts.body, materials.body, units.length]} castShadow receiveShadow />
+      <instancedMesh key={`body-${units.length}`} ref={body} args={[parts.body, undefined, units.length]} material={materials.body} castShadow receiveShadow />
       {/* A wall that has been cut away casts no shadow, from the moment it starts to fade */}
-      <instancedMesh key={`lid-${units.length}`} ref={lid} args={[parts.lid, materials.lid, units.length]} castShadow={!cutaway} receiveShadow renderOrder={3} />
+      <instancedMesh key={`lid-${units.length}`} ref={lid} args={[parts.lid, undefined, units.length]} material={materials.lid} castShadow={!cutaway} receiveShadow renderOrder={3} />
     </>
   );
 }
@@ -143,7 +145,7 @@ function FanBoxes({ fans, finish }: { fans: FanUnit[]; finish: Finish }) {
   }, [finish]);
   useEffect(() => () => material.dispose(), [material]);
   if (fans.length === 0) return null;
-  return <instancedMesh key={fans.length} ref={ref} args={[UNIT_BOX, material, fans.length]} />;
+  return <instancedMesh key={fans.length} ref={ref} args={[UNIT_BOX, undefined, fans.length]} material={material} />;
 }
 
 // ---- Miners
@@ -185,7 +187,7 @@ function MinerBatch({ grids, materials, visible, lean }: { grids: MinerGrid[]; m
     invalidate();
   }, [grids, invalidate]);
   if (count === 0) return null;
-  return <instancedMesh key={`${count}-${key}`} ref={ref} args={[geometry, materials, count]} visible={visible} castShadow receiveShadow />;
+  return <instancedMesh key={`${count}-${key}`} ref={ref} args={[geometry, undefined, count]} material={materials} visible={visible} castShadow receiveShadow />;
 }
 
 interface AirMinersProps {
@@ -251,6 +253,8 @@ function useCameraInside(units: HousingUnit[]): boolean {
 
 export interface SiteShapesProps {
   layout: SiteLayout;
+  /** The layout's scene model: where the fans are and how fast each turns */
+  model: SceneModel;
   finish: Finish;
   /** Open the containers' front wall and roof */
   cutaway: boolean;
@@ -263,7 +267,7 @@ export interface SiteShapesProps {
 }
 
 /** The objects of a site, drawn as detailed shapes in the given finish. */
-export default function SiteShapes({ layout, finish, cutaway, ghost, still, onSeen }: SiteShapesProps) {
+export default function SiteShapes({ layout, model, finish, cutaway, ghost, still, onSeen }: SiteShapesProps) {
   const parts = useMemo(() => {
     const containers = layout.housing.filter((unit) => unit.kind === "container");
     const keys = new Set(containers.map((unit) => unit.key));
@@ -284,6 +288,7 @@ export default function SiteShapes({ layout, finish, cutaway, ghost, still, onSe
       <Containers units={parts.containers} finish={finish} cutaway={cutaway} ghost={ghost} still={still} />
       <FanBoxes fans={parts.wallFans} finish={finish} />
       <AirMiners grids={parts.grids} finish={finish} visible={seen} sky={enclosed && !cutaway ? ENCLOSED : 1} />
+      <PlantShapes layout={layout} model={model} finish={finish} still={still} />
     </>
   );
 }
