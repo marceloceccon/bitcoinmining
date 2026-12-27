@@ -337,6 +337,43 @@ test.describe('with a graphics card', () => {
       expect(errors).toEqual([]);
     });
 
+    test('/farm draws the thermal, airflow and power views the same whichever look the site view has', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+      test.setTimeout(180_000);
+      const errors = collectErrors(page);
+      await asGraphicsCard(page);
+      // In these views a colour is a reading (a temperature, a flow), so nothing of the detailed look may reach them.
+      // Both pictures come from this run and this machine, so the comparison holds wherever the suite runs.
+      const held = async (view: string, look: string) => {
+        await page.goto(`/farm?t=14&view=${view}&look=${look}`);
+        const canvas = page.getByTestId('farm-canvas').locator('canvas');
+        await expect(canvas).toBeVisible({ timeout: 30_000 });
+        // The panels over the picture fill in a moment after the canvas appears; a first pair of equal shots taken
+        // before that would pass for rest.
+        await page.waitForTimeout(1500);
+        let last = await canvas.screenshot({ timeout: 30_000 });
+        await expect
+          .poll(
+            async () => {
+              await page.waitForTimeout(1200);
+              const next = await canvas.screenshot({ timeout: 30_000 });
+              const same = next.equals(last);
+              last = next;
+              return same;
+            },
+            { message: `the ${view} view comes to rest`, timeout: 30_000 },
+          )
+          .toBe(true);
+        return last;
+      };
+      for (const view of ['thermal', 'airflow', 'power']) {
+        const detailed = await held(view, 'real');
+        const plain = await held(view, 'flat');
+        expect(detailed.equals(plain), `${view} view, detailed look against plain`).toBe(true);
+      }
+      expect(errors).toEqual([]);
+    });
+
     test('/farm?look=flat keeps the plain drawing on a graphics card, and a link can open the cutaway', async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
       test.setTimeout(90_000);
