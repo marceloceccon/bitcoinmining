@@ -75,10 +75,16 @@ heat_BTU_per_hour = P_total (W) * 3.412
 ### Current Draw
 
 ```
-amps = P_total (W) / 220V
+phases            = 3 when the selected transformer is three-phase, otherwise 1
+line_current_amps = P_total (W) / (phases * 220 V)
+single_phase_amps = P_total (W) / 220 V        (electricalCurrentAmps)
 ```
 
-- **220V** is assumed as the standard industrial single-phase voltage. Three-phase installations would use 380–480V, reducing current. This is a simplification — the calculator does not model three-phase distribution, though the transformer table switches to three-phase models from 75 kVA.
+- Miners are fed at **220 V between a line and neutral**. On three phases that is a 380/220 V supply (220 × √3 = 381 V between lines).
+- The phase count follows the transformer the engine selects (`calculateSupply`): no transformer under 15 kVA and single-phase units up to 50 kVA give one phase; from 75 kVA the table is three-phase.
+- **`lineCurrentAmps`** is what each line conductor carries, and what cables and the main breaker are sized for. On three phases it is a third of the single-phase figure: the Small Farm preset (382.73 kW) draws 580 A per line, not 1,740 A.
+- **`electricalCurrentAmps`** keeps its original meaning for API clients: the whole load as one 220 V circuit. On three phases that is the sum of the three line currents, and no conductor carries it.
+- Assumes a balanced load and unity power factor (modern miner power supplies are corrected to about 0.99). Sites on 400/230 V, 415/240 V or 480/277 V draw proportionally less; the supply voltage is not an input.
 
 ### Transformer Sizing
 
@@ -111,15 +117,15 @@ cable_cost = (cable_weight_kg * copper_price_per_kg) + (length_m * $15)
 Computed in the dashboard's Electrical Panel card (`components/MetricsDashboard.tsx`), not in `lib/`:
 
 ```
-main_breaker = total_amps / 0.8      (NEC 80% continuous load rule), rounded up to
+main_breaker = line_current_amps / 0.8   (NEC 80% continuous load rule), rounded up to
                20/30/40/50/60/100/200 A, or to the next 100 A above that
-branch_circuits = ceil(total_amps / 24)  (30A breakers at 80% = 24A usable)
+branch_circuits = ceil(single_phase_amps / 24)  (30A breakers at 80% = 24A usable)
 panel_slots = ceil(circuits / 2) * 2     (panels have even slot counts)
 panels = ceil(panel_slots / 42)          (20-, 30- or 42-slot panel)
 ```
 
 - Based on the US National Electrical Code (NEC) Article 210.20 for continuous loads.
-- Assumes 220V, 30A branch breakers (standard for mining PDU connections).
+- Assumes 220V, 30A branch breakers (standard for mining PDU connections). Branch circuits are single-phase, so their count comes from the single-phase total; on three phases they spread over the three lines and the main breaker is a three-pole unit sized from the current per line.
 
 ---
 
@@ -127,14 +133,23 @@ panels = ceil(panel_slots / 42)          (20-, 30- or 42-slot panel)
 
 ### Steel Racks
 
+One **rack unit** is one bay of long-span steel shelving: two end frames with 2.4 m of shelf between them, 2.0 m high and 0.6 m deep, a standard size (`data/siteEquipment.json`, `shelving_bay`, with its source). Miners stand side by side on the shelves and blow through the bay.
+
 ```
-rack_units = ceil(total_miners / 50)
-rack_cost = rack_units * $700
+per_shelf = floor(2.4 m / (miner_width + 30 mm))
+shelves   = floor((2.0 m - 150 mm) / (miner_height + 60 mm))
+capacity  = per_shelf * shelves                 (at least 1)
+
+rack_units = bays needed to shelve every miner  (one model: ceil(quantity / capacity))
+rack_cost  = rack_units * $700
 ```
 
-- **50 miners per rack** is based on standard 42U open-frame server racks with 1.2U spacing per miner.
-- **$700** is the cost of a heavy-duty industrial rack (not consumer-grade).
-- The to-scale model (section 23) checks this figure against real sizes: a 42U frame holds about 10 current air-cooled units, so the twin draws the 50 as an open shelving bay and says so.
+- **Capacity follows the miner's size**, from the sourced dimensions in `data/minerDimensions.json`. Examples: 50 of the common 195 mm air-cooled chassis (Antminer S19 and S21, ten across on five shelves), 45 of the wider S21 XP and S23, 66 of the S21 XP Hyd, 48 of a 2U 19-inch hydro unit, 36 of the S23 Immersion. A miner outside the catalog counts as the reference chassis of its cooling class (S21 for air, S21 XP Hyd for liquid).
+- **Mixed farms** fill bays in the order the miners are listed. Each shelf carries one model and takes that model's spacing; the next model starts on the next shelf up while the bay has the height, and otherwise in a new bay. Three single hobby miners therefore share one bay.
+- **The clearances are this model's allowances, not sourced figures:** 30 mm between neighbours, 60 mm for the shelf deck and the air above each unit, 150 mm under the lowest shelf, and nothing above the 2.0 m frame so every shelf is served from the floor. They live in `lib/racking.ts`; the 3D twin (section 23) draws the same plan, so the bays priced are the bays shown.
+- **$700** is the engine's allowance for one heavy-duty bay with its decks and anchoring. It is not tied to a quote.
+- Until December 2026 the engine counted a flat 50 miners per rack and this section called the rack a 42U server rack, which holds about 10 air-cooled units. The 50 was right for a shelving bay of this size and the common chassis; the description was wrong, and the count ignored the miner's size.
+- Limits: the 19-inch hydro units are counted on the same shelving, not in the cabinets some makers sell for them, and shelf loads are not checked (a long-span level is rated far above ten air-cooled miners).
 
 ### Shipping Containers
 
@@ -143,9 +158,9 @@ containers = ceil(total_miners / 250)
 container_cost = containers * $6,000
 ```
 
-- **250 miners per 20ft container** accounts for rack space, airflow corridors, and electrical panel area.
+- **250 miners per 20ft container** accounts for shelving, airflow corridors, and electrical panel area. This count is a flat figure, the same for every model.
 - **$6,000** includes: bare 20ft ISO container, steel flooring reinforcement, spray foam insulation, basic electrical panel, ultra-white reflective exterior paint, and averaged domestic transport.
-- Racks are still needed inside containers — container cost is additive to rack cost.
+- Containers are fitted with the same shelving, so the rack units above are counted and priced in both housing types, and the container cost is added to them. The five bays that 250 of the common chassis need are the shelving of one container: 60 m of shelf either way (five bays of five 2.4 m shelves; two 5 m walls of six shelves).
 - The to-scale model (section 23) checks the 250 against real sizes: 240 Antminer S21 XP fit at its clearances, and 384 of the smaller S21 XP Hyd.
 
 ---
@@ -282,28 +297,52 @@ Unit cost is hardware + deployment man-hours × hourly labor rate (+ plumbing an
 ### Installed Capacity
 
 ```
-solar_kW_installed = P_total (kW) * (coverage% / 100) * 2
+solar_kW_installed = P_total (kW) * (coverage% / 100) / (capacity_factor% / 100)
 ```
 
-The **2x multiplier** accounts for the day/night cycle: solar panels only generate during ~50% of the day, so 2x nameplate capacity is needed to offset a given percentage of 24/7 consumption on an annualized basis.
+Coverage is a share of the farm's energy over a year, so the field has to deliver `P_total × coverage` on average. A solar field delivers its rating times its **capacity factor** on average, so the rating is that average divided by the capacity factor.
+
+- Default **20%** (`DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT`), user-adjustable from 10 to 35% and held to 5–40% for API input. A config without the field (older saved farms, API clients) uses the default.
+- Reference values: utility-scale plants commissioned worldwide in 2024 averaged **17.4%** (IRENA, *Renewable Power Generation Costs in 2024*); the United States utility-scale fleet runs at about **24%** on an AC basis (LBNL, *Utility-Scale Solar*). Cloudy and high-latitude sites sit lower; desert sites with single-axis tracking reach 30% and more.
+- Until this was introduced the engine multiplied by 2, "for the day/night cycle". That is a capacity factor of 50%, which no plant reaches, and it undersized the field, its panel count, its area and its cost by a factor of about 2.5 at the new default.
+
+### Used Directly and Exported
+
+A farm draws the same power day and night; a solar field does not. `calculateSolarSplit` separates the covered energy into what the miners use as it is generated and what has to be exported:
+
+```
+peak          = π * coverage                      (midday output of the mean day, in units of the farm's draw)
+direct        = coverage                                             when peak <= 1
+              = 1/2 - asin(1/peak)/π + (peak/π) * (1 - sqrt(1 - 1/peak²))   otherwise
+exported      = coverage - direct
+```
+
+- The mean day is a half sine over **12 hours**, the mean day length over a year at any latitude, with an area equal to the covered energy.
+- Up to **31.8%** coverage (1/π) the midday peak stays under the farm's draw and nothing is exported. Direct use can never pass half of the farm's energy, because half of the day is dark: at 100% coverage 44.9% is used directly and 55.1% is exported.
+- The shape is that of a clear, fixed-tilt day. Clouds and trackers change it; the split is an estimate, not a yield study.
 
 ### Effective Coverage (Injection Rate)
 
 ```
-effective_coverage% = coverage% * (injection_rate% / 100)
+effective_coverage% = direct% + exported% * (injection_rate% / 100)
 ```
 
-The **injection rate** models net metering policies. At 100% (default), all surplus solar energy exported to the grid is credited 1:1. Lower values represent "injection taxes" where the utility credits only a fraction of exported energy.
+The **injection rate** models net metering policies: it is the credit the utility gives for energy **exported** to the grid. At 100% (default) every exported kWh is credited 1:1 and the effective coverage equals the coverage. Lower values represent "injection taxes". Energy the farm uses directly is not exported and is not taxed, so a coverage below 31.8% is unaffected by the rate. (Earlier versions multiplied the whole coverage by the rate, which also taxed the energy that never left the site.)
+
+No batteries are modelled: the grid carries the night, and the exported surplus pays for it at the injection rate.
 
 ### Solar CAPEX
 
 ```
-solar_capex = solar_kW_installed * cost_per_kW
+solar_capex          = solar_kW_installed * cost_per_kW
+solar_capex_in_total = solar_capex, or 0 when includeCommissioningInCapex is false
 ```
 
 Default: $1,200/kW. Commercial-scale solar installations typically range $800–$1,500/kW depending on location, ground conditions, and grid interconnection costs.
 
-By default (`includeCommissioningInCapex: false`) solar is treated as a separate project: `solar_capex` is reported but **not** rolled into the farm's total CAPEX (section 8). Only its maintenance enters OPEX.
+By default (`includeCommissioningInCapex: true`, and also when a config leaves the field out) the solar build is part of the farm's total CAPEX (section 8), so payback, NPV and IRR pay for the panels whose savings they count. Setting it to `false` is for a solar farm that is already built or is paid for outside this project: its savings and its maintenance still count and its cost does not, and the Projections tab says so next to the payback, IRR and NPV it affects. `solar_capex` is reported either way.
+
+Until December 2026 the default was `false`. A farm saved in the browser or encoded in a share link before then carries that old default, not a choice, so reading one sets it to `true` (`adoptSolarCapexDefault` in `lib/defaults.ts`; storage version 2, share payload version 2). Farms saved and links made since keep whatever their owner set.
 
 ### Solar OPEX
 
@@ -313,11 +352,13 @@ monthly_solar_maintenance = (solar_capex * maintenance% / 100) / 12
 
 Default: 1% of CAPEX per year. Covers panel cleaning, inverter servicing, vegetation management, and minor repairs.
 
+The solar farm pays this rate and not the general maintenance rate on top: section 9 leaves `solar_capex_in_total` out of the base of `maintenance_cost`.
+
 **Limitations:**
-- No seasonal generation curve — solar is treated as a flat annual average.
-- No battery storage modeling.
+- No seasonal generation curve — solar is treated as a flat annual average, and the split between direct use and export uses one mean day.
+- No battery storage modeling: net metering is assumed, and where the utility gives no credit the exported share is simply lost.
 - No degradation of solar panels over time (real panels lose ~0.5%/year).
-- The 2x day/night factor is a rough global average. Equatorial sites need less, high-latitude sites need more.
+- The capacity factor is one number the user sets; it is not derived from the pinned site's irradiance.
 
 ---
 
@@ -388,7 +429,7 @@ total_capex = miner_hardware_cost
             + rack_cost
             + container_cost
             + cooling_cost            (legacy, currently $0)
-            + solar_capex             (only when includeCommissioningInCapex)
+            + solar_capex_in_total    (solar_capex, unless includeCommissioningInCapex is false)
             + deployment_labor
             + cables_and_breakers
             + dry_cooler_capex
@@ -406,7 +447,7 @@ Twelve line items. All are deterministic given the input configuration.
 
 ```
 electricity_cost  = grid_kWh * price_per_kWh * (1 + tax_adder% / 100)
-maintenance_cost  = (total_capex * maintenance_opex% / 100) / 12
+maintenance_cost  = ((total_capex - solar_capex_in_total) * maintenance_opex% / 100) / 12
 solar_maintenance = (solar_capex * solar_maintenance% / 100) / 12
 labor_maintenance = monthly_maintenance_hours * hourly_rate
 
@@ -420,7 +461,7 @@ grid_kWh = monthly_kWh * (1 - effective_solar_coverage / 100)      (monthly_kWh 
 
 In the forecast, **only electricity inflates** (section 13); maintenance, solar maintenance and maintenance labor stay flat.
 
-**Note:** The `maintenance_cost` (default 5% of CAPEX/year) is a catch-all for equipment repairs, replacement parts, insurance, and facility overhead. It does NOT include electricity or labor, which are calculated separately.
+**Note:** The `maintenance_cost` (default 5% of CAPEX/year) is a catch-all for equipment repairs, replacement parts, insurance, and facility overhead. It does NOT include electricity or labor, which are calculated separately. The solar farm is left out of its base because it has its own rate; before that it was charged both whenever it was part of CAPEX.
 
 ### Worked example: Industrial preset (P1.9)
 
@@ -712,9 +753,11 @@ First-party and external traffic use separate buckets. Over the limit the respon
 | Network growth is exponential | Default: trailing 12 months, clamped 0–60% (10% if unavailable) | Highly uncertain beyond 2 years |
 | BTC price | User-chosen scenario (flat / growth / target) | Dominant uncertainty; compare scenarios |
 | Air density at sea level | 1.2 kg/m^3 | 15% error at 1,500m altitude |
-| Solar: 2x capacity for 24/7 offset | Global average | Latitude-dependent; could be 1.5x–3x |
+| Solar capacity factor | 20% unless set | 17.4% world average for new plants, 24% US fleet; sizes the field, its area and its cost in inverse proportion |
+| Solar mean day | Half sine over 12 h | Decides how much is used directly and how much is exported; clouds and trackers change the shape |
 | Pool revenue = expected value | PPS equivalent | PPLNS farms see higher variance |
 | Copper cable weight at AWG 6 | 4 kg/100m | Simplified; depends on insulation type |
+| Shelving bay and its clearances | 2.4 m × 2.0 m bay; 30 mm between miners, 60 mm per shelf, 150 mm under the lowest | Sets miners per rack unit (50 of the common chassis); a tighter or looser fit moves rack cost and rack labor in proportion |
 
 ---
 
@@ -722,11 +765,11 @@ First-party and external traffic use separate buckets. Over the limit the respon
 
 ### Not Modeled
 - **Difficulty adjustment mechanics** — Real Bitcoin difficulty adjusts every 2,016 blocks based on actual block times. The forecast uses smooth exponential hashrate growth instead, and blocks per month stay at 4,383.
-- **Fee dynamics** — Fees per block are held at today's average (or the user's value) for the whole forecast.
-- **Per-model degradation curves** — The catalog lists year-1/2/3+ degradation per miner, but the forecast applies one annual rate to the whole fleet.
-- **Battery storage** — Solar + battery could shift more consumption off-grid.
+- **Fee dynamics** — Fees per block are held at today's average (or the user's value) for the whole forecast. Real fees swing with demand for block space and have spiked around halvings; a forecast that crosses a halving carries the same fee income on both sides of it.
+- **Per-model degradation curves** — The forecast applies one annual rate to the whole fleet (`asicDegradationPercent`). The catalog's `degradation_year1/2/3plus` fields are not such curves: every row carries the same unsourced placeholder (2, 5 and 8 %), and no calculation reads them. They are deprecated and stay in the catalog and the API only so existing clients keep working.
+- **Battery storage** — Solar + battery could shift more consumption off-grid. The solar model assumes net metering: the surplus is exported by day and credited at the injection rate.
 - **Seasonal temperature variation** — The climate model uses annual max temperature. A monthly temperature profile would more accurately size cooling.
-- **Three-phase power distribution** — All current calculations assume single-phase 220V.
+- **Voltage and phase balance** — The supply is fixed at 220 V line to neutral (380 V between lines on three phases). The current per line assumes a balanced load at unity power factor; other voltages (208/120 V, 415/240 V, 480/277 V) are not selectable.
 - **Miner-specific noise levels** — A flat 75 dB is used regardless of model.
 - **Shipping and logistics** — Hardware costs are FOB; freight to site is not included.
 - **Land cost** — Not included in CAPEX.
@@ -736,6 +779,8 @@ First-party and external traffic use separate buckets. Over the limit the respon
 
 ### Simplifications
 - BTC price follows a deterministic user-chosen scenario (no volatility modeling).
+- Network hashrate growth compounds from the first month at one annual rate (`market_hashrate × (1 + g)^(month / 12)`). There is no ramp, no saturation and no response to price: a high rate held for six years multiplies the network many times over, which is why the default is clamped to 0–60% and long horizons should be compared at more than one rate.
+- When live market data cannot be fetched, the calculators fall back to a fixed snapshot in `lib/networkData.ts` (price, hashrate, tip height and fees as of 2026-10-03). Results then carry `isLive: false` and name the snapshot, but the snapshot itself ages until someone updates it; the further from that date, the further month-1 revenue is from today's.
 - Flat monthly maintenance as % of CAPEX (no escalation); only electricity inflates.
 - Electricity uptime is 100% (uptime% only affects hashrate, not power consumption).
 - No working capital or financing costs.
@@ -781,7 +826,7 @@ First-party and external traffic use separate buckets. Over the limit the respon
 
 ## 23. 3D Twin: the Physical Layer
 
-The homepage hero and the `/farm` route draw the configured farm to scale. Everything they need beyond the calculator's own numbers lives in `lib/twin/` and two data files. This layer **reads** the engine and never feeds it: no cost, yield or sizing figure above depends on it, and the golden fixtures (section 22) are unchanged by it. Where real sizes disagree with an engine constant, the twin draws the engine's count anyway and reports the difference as a finding.
+The homepage hero and the `/farm` route draw the configured farm to scale. Everything they need beyond the calculator's own numbers lives in `lib/twin/` and two data files. This layer **reads** the engine and never feeds it: no cost, yield or sizing figure above depends on `lib/twin/`. The engine and the twin share one thing, kept outside `lib/twin/`: the miner dimensions (`lib/minerDimensions.ts`) and the shelving-bay rule (`lib/racking.ts`) from which the engine counts rack units (section 3) and the twin draws them. Where real sizes disagree with an engine constant, the twin draws the engine's count anyway and reports the difference as a finding.
 
 ### Sources
 
@@ -789,17 +834,17 @@ The homepage hero and the `/farm` route draw the configured farm to scale. Every
 |---|---|---|
 | Miner length × width × height (and coolant flow for liquid units) | `data/minerDimensions.json` | Maker manuals, spec sheets and product pages, one row per catalog miner. Each row carries `basis`, `source` and `as_of`. See `data/README.md`. |
 | 20 ft container, inside and out | `data/siteEquipment.json` | ISO 668 figures from a shipping line's container specification |
-| 42U rack | `data/siteEquipment.json` | EIA-310 (44.45 mm per U, 482.6 mm panel) and one maker's enclosure datasheet |
+| Shelving bay (2.4 m × 2.0 m × 0.6 m) | `data/siteEquipment.json` | A maker's long-span shelving page: standard lengths, heights and depths. The engine counts rack units from it too (section 3). |
 | Transformer envelopes, one per engine rating | `data/siteEquipment.json` | A maker's pole-mount and pad-mount catalogs. The engine prices a rating, not a product, so these are typical envelopes. |
 | 400 W PV module | `data/siteEquipment.json` | A maker's datasheet |
 | Fans and dry coolers | `data/airFans.json`, `data/dryCoolers.json` | Already in the catalog the engine uses |
 
 ### Arrangement (this model's assumptions)
 
-The engine fixes how many units go in a container (250) or a rack (50), not how they stand. The twin has to choose, and `ALLOWANCE` in `lib/twin/physical.ts` holds every number it chose:
+The engine fixes how many units go in a container (250) and how its shelving bays are filled (section 3). The rest the twin has to choose, and `ALLOWANCE` in `lib/twin/physical.ts` holds every number it chose:
 
 - **Container:** two shelf walls along the long sides, both exhausting outward through the long walls, a service aisle between them, louvred intake at both ends. 30 mm between miners, 60 mm between shelf levels, 150 mm under the lowest shelf, a 200 mm exhaust plenum, 450 mm kept clear at each end. An aisle under 0.6 m is flagged.
-- **Racks:** open shelving bays sized for the engine's 50 units within a 2.0 m reach, in lines with alternating exhaust direction (hot and cold aisles 1.2 m wide), inside a room drawn as an outline because the engine prices no building. Exhaust fans stand on a frame on the room's front edge.
+- **Racks:** the engine's own shelving bays, filled by its rack plan (`planRacks` in `lib/racking.ts`), one model per shelf. The twin adds only where the bays stand: in lines with alternating exhaust direction (hot and cold aisles 1.2 m wide), inside a room drawn as an outline because the engine prices no building. Exhaust fans stand on a frame on the room's front edge. A bay's shelves are drawn as deep as its longest miner needs, 0.6 m at least.
 - **Yard:** transformers on the grid side with 1.5 m clearance, dry coolers on the far side 1.5 m apart, containers 3.0 m apart in rows.
 - **Hemisphere:** the site's front faces the equator. The sun is placed from latitude, day of year and solar hour (`lib/twin/sun.ts`, the NOAA solar calculator's formulas; good to a fraction of a degree, which lights a scene and is not a shading study).
 
@@ -809,13 +854,11 @@ The engine fixes how many units go in a container (250) or a rack (50), not how 
 
 | Finding | What it compares |
 |---|---|
-| `container-capacity` / `rack-overflow` | Engine units per container or rack against what the shelf walls hold at the clearances above. Units that do not fit are drawn where they would have to go, in the warning colour. |
+| `container-capacity` | The engine's 250 per container against what the two shelf walls hold at the clearances above. Units that do not fit are drawn where they would have to go, in the warning colour. Bays cannot overflow: they are filled by the plan that counts them. |
 | `aisle-width` | The walkway left between the two shelf walls against 0.6 m |
 | `fan-fit` | Exhaust fans against the wall length available to mount them |
 | `airflow-short`, `dry-cooler-short` | Installed airflow or derated dry-cooler capacity against the engine's requirement (auto-sizing covers both, so normally only after a manual cooling selection) |
 | `fan-oversize` | Installed airflow more than 5× the requirement: the engine always picks its largest fan |
-| `rack-42u` | The engine's 50 per rack against what a 42U frame holds of that model |
-| `three-phase-current` | The engine's current figure (whole load on one 220 V circuit) against the current per line when the selected transformer is three-phase |
 | `immersion-tanks` | Immersion units are drawn on shelves; the engine prices no tanks |
 | `dimensions-borrowed` | A model whose size was borrowed from a sibling or its class |
 | `solar-area`, `draw-cap` | The land the engine's solar figure takes, against the farm's own pad; and sites too large to draw unit by unit |
@@ -831,6 +874,10 @@ The engine fixes how many units go in a container (250) or a rack (50), not how 
 
 Cable and pipe thickness, the speed of the pulses on them, particle size, the route of cables between yard and housing, the fence and the utility poles are drawn for legibility. The engine sizes none of them.
 
+### Not measured
+
+Frame rate on real graphics hardware. The environment this was built and tested in renders WebGL in software, so what is asserted is the cost of a frame (draw calls and triangles, in `e2e/twin.spec.ts`) and that the paths reserved for hardware run. Frames per second on a desktop or phone GPU have not been measured.
+
 ---
 
-*This document reflects the calculation engine as of October 2026. Formulas are implemented in `lib/calculations.ts`, `lib/cooling.ts`, `lib/bitcoin.ts`, `lib/unitEconomics.ts`, `lib/networkData.ts` and `lib/forecasting.ts`.*
+*This document reflects the calculation engine as of December 2026. Formulas are implemented in `lib/calculations.ts`, `lib/racking.ts`, `lib/cooling.ts`, `lib/bitcoin.ts`, `lib/unitEconomics.ts`, `lib/networkData.ts` and `lib/forecasting.ts`.*

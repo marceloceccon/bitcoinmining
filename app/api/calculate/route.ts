@@ -36,13 +36,10 @@ type CalculateBody = {
       /** Year the model was released */
       release_year: number;
       /** Whether this miner requires water cooling */
-      watercooled: boolean;
-      /** Hashrate degradation in year 1 (fraction, e.g. 0.02) */
-      degradation_year1: number;
-      /** Hashrate degradation in year 2 (fraction) */
-      degradation_year2: number;
-      /** Hashrate degradation in year 3+ (fraction per year) */
-      degradation_year3plus: number;
+      watercooled: boolean; // Whether this miner requires liquid cooling (hydro or immersion)
+      degradation_year1?: number; // Deprecated and ignored: no calculation reads it. Accepted so existing clients keep working.
+      degradation_year2?: number; // Deprecated and ignored: no calculation reads it.
+      degradation_year3plus?: number; // Deprecated and ignored: no calculation reads it.
       /** Optional notes about the miner model */
       notes?: string;
     };
@@ -77,6 +74,8 @@ type CalculateBody = {
     maintenancePercentPerYear: number;
     /** Grid injection credit rate — 100 means full credit, 0 means no credit (0-100) */
     injectionRatePercent: number;
+    capacityFactorPercent?: number; // Share of its rated power the solar field delivers averaged over the year, percent (default 20, held to 5-40). Sizes the field: installed kW = covered kW / capacity factor.
+    includeCommissioningInCapex?: boolean; // Default true: the solar build is part of totalCapex. Send false only for a solar farm paid for outside this project; its savings still count, so payback, NPV and IRR then leave its cost out.
   };
   /** Regional electricity and tax settings */
   regional: {
@@ -194,21 +193,24 @@ type FarmMetricsResponse = {
   /** Total heat output (BTU/h) */
   heatOutputBtuPerHour: number;
   /** Total electrical current draw (A) */
-  electricalCurrentAmps: number;
+  electricalCurrentAmps: number; // The whole load as one 220 V single-phase circuit (A). On a three-phase supply this is the sum of the three line currents; size conductors from lineCurrentAmps.
+  electricalPhases: number; // Phases of the supply: 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1
+  lineCurrentAmps: number; // Current in each line conductor (A), at 220 V line to neutral (380 V between lines on three phases), balanced load, unity power factor
   /** Required transformer capacity (kVA) */
   transformerKva: number;
   /** Transformer purchase cost (USD) */
   transformerCost: number;
   /** Total copper cable cost (USD) */
   cableCost: number;
-  /** Rack hardware cost (USD, 0 if using containers) */
-  rackCost: number;
+  rackUnits: number; // Rack units priced: 2.4 m bays of steel shelving, counted from each miner model's dimensions (50 of the common air-cooled chassis per bay). Containers are fitted with the same shelving.
+  rackCost: number; // Shelving cost (USD): rackUnits × $700, charged for open racks and for the shelving inside containers
   /** Container hardware cost (USD, 0 if using racks) */
   containerCost: number;
   /** Cooling infrastructure cost (USD) */
   coolingCost: number;
   /** Solar panel system CAPEX (USD) */
-  solarCapex: number;
+  solarCapex: number; // Solar farm build cost (USD): installed kW x cost per kW. Reported whether or not it is inside totalCapex.
+  solarCapexInTotal: number; // The part of solarCapex inside totalCapex (USD): all of it, or 0 when solar.includeCommissioningInCapex is false
   /** Total deployment labor cost (USD) */
   laborCost: number;
   /** Total cables and breakers cost (USD) */

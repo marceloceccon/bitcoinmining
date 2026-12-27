@@ -81,9 +81,17 @@ export interface Miner {
   release_year: number;
   /** Derived: cooling !== "air" (kept for API backward compatibility) */
   watercooled: boolean;
-  degradation_year1: number;
-  degradation_year2: number;
-  degradation_year3plus: number;
+  /**
+   * @deprecated No calculation reads these three. Every catalog row carries the
+   * same unsourced placeholder (2, 5 and 8 % a year); the forecast uses
+   * `ForecastParams.asicDegradationPercent` for the whole fleet. They stay in
+   * the catalog and the API so existing clients keep working.
+   */
+  degradation_year1?: number;
+  /** @deprecated See `degradation_year1`. */
+  degradation_year2?: number;
+  /** @deprecated See `degradation_year1`. */
+  degradation_year3plus?: number;
   notes?: string;
   // Schema v2 (additive). Always present in data/miners.json; optional on client-sent miners.
   cooling?: MinerCooling;
@@ -124,11 +132,20 @@ export interface SolarConfig {
   coveragePercent: number; // 0-100
   installationCostPerKw: number;
   maintenancePercentPerYear: number;
-  injectionRatePercent: number; // 0-100, how much of daytime injection is credited (100 = no tax)
+  /** 0-100: credit the utility gives for solar energy exported to the grid (100 = full credit). Energy the farm uses directly is not affected. */
+  injectionRatePercent: number;
   /**
-   * When true, the solar farm's build cost is rolled into the mining farm's
-   * totalCapex. When false (default), solar is treated as a separate project
-   * and only its maintenance OPEX affects monthly costs.
+   * Share of its rated power the solar field delivers averaged over the year,
+   * percent. Sizes the field: installed kW = covered kW / capacity factor.
+   * Optional so that older saved farms and API clients keep working; the
+   * engine uses 20 when it is absent.
+   */
+  capacityFactorPercent?: number;
+  /**
+   * True (default): the solar farm's build cost is part of the mining farm's
+   * totalCapex. False: the solar farm is paid for outside this project (it is
+   * already built, or financed separately); its savings and its maintenance
+   * still count, so payback, NPV and IRR then leave its cost out.
    */
   includeCommissioningInCapex: boolean;
 }
@@ -187,14 +204,23 @@ export interface FarmMetrics {
   totalPowerKw: number;
   monthlyKwh: number;
   heatOutputBtuPerHour: number;
+  /** The whole load as one 220 V single-phase circuit. On three phases this is the sum of the line currents. */
   electricalCurrentAmps: number;
+  /** 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1 */
+  electricalPhases: 1 | 3;
+  /** Amps in each line conductor, at 220 V line to neutral (380 V between lines on three phases) */
+  lineCurrentAmps: number;
   transformerKva: number;
   transformerCost: number;
   cableCost: number;
+  /** Rack units priced: bays of shelving, counted from each model's size (lib/racking.ts). Containers are fitted with them too. */
+  rackUnits: number;
   rackCost: number;
   containerCost: number;
   coolingCost: number;
   solarCapex: number;
+  /** The part of `solarCapex` inside `totalCapex`: all of it, or 0 when the config sets `includeCommissioningInCapex: false` */
+  solarCapexInTotal: number;
   laborCost: number;
   cablesAndBreakers: number;
   dryCoolerCapex: number;

@@ -11,13 +11,15 @@ interface Props {
   startPrice: number;
   months: number;
   discountRate: number;
+  /** Cost of a solar farm whose savings are in the forecast while its build is kept out of CAPEX; 0 when there is none */
+  excludedSolarCapex?: number;
 }
 
 /**
  * The Projections hero: the BTC price this farm needs over the horizon, against
  * where the price is today ("you are here"), and the margin of safety between them.
  */
-export default function BreakEvenHero({ forecast, startPrice, months, discountRate }: Props) {
+export default function BreakEvenHero({ forecast, startPrice, months, discountRate, excludedSolarCapex = 0 }: Props) {
   const { breakEvenBtcPrice: be, breakEvenBtcPriceWithCapex: beCapex, paybackMonths, irr, npv, totalBtcMined } = forecast.summary;
   const margin = startPrice > 0 ? (startPrice - be) / startPrice : 0;
   const scaleMax = Math.max(startPrice, beCapex, be) * 1.2 || 1;
@@ -66,6 +68,12 @@ export default function BreakEvenHero({ forecast, startPrice, months, discountRa
         <Metric label="IRR" value={irr ?? 0} format={(v) => (irr === null ? "n/a" : `${v.toFixed(1)}%`)} better="up" size="sm" hint={irr === null ? "never repays CAPEX" : "annual"} />
         <Metric label="NPV" value={npv} format={(v) => formatUsd(v)} better="up" size="sm" hint={`at ${discountRate}% discount`} />
         <Metric label="BTC mined" value={totalBtcMined} format={(v) => formatBtc(v, 3)} better="up" size="sm" hint={`over ${months} months`} />
+        {excludedSolarCapex > 0 && (
+          <p className="col-span-2 rounded note-warn px-3 py-2 text-xs text-warn" data-testid="solar-capex-excluded">
+            These figures count the solar savings but not the {formatUsd(excludedSolarCapex)} solar build, which is set as paid for outside this
+            project (Energy tab). Payback, IRR and NPV look better than a farm that buys its own panels.
+          </p>
+        )}
       </div>
     </Card>
   );

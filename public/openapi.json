@@ -144,23 +144,23 @@
                     },
                     "watercooled": {
                       "type": "boolean",
-                      "description": "* Hashrate degradation in year 1 (fraction, e.g. 0.02)",
+                      "description": "Whether this miner requires liquid cooling (hydro or immersion)",
                       "nullable": false
                     },
                     "degradation_year1": {
                       "type": "number",
-                      "description": "* Hashrate degradation in year 2 (fraction)",
-                      "nullable": false
+                      "description": "Deprecated and ignored: no calculation reads it. Accepted so existing clients keep working.",
+                      "nullable": true
                     },
                     "degradation_year2": {
                       "type": "number",
-                      "description": "* Hashrate degradation in year 3+ (fraction per year)",
-                      "nullable": false
+                      "description": "Deprecated and ignored: no calculation reads it.",
+                      "nullable": true
                     },
                     "degradation_year3plus": {
                       "type": "number",
-                      "description": "* Optional notes about the miner model",
-                      "nullable": false
+                      "description": "Deprecated and ignored: no calculation reads it.",
+                      "nullable": true
                     },
                     "notes": {
                       "type": "string",
@@ -177,10 +177,7 @@
                     "price_usd",
                     "efficiency_jth",
                     "release_year",
-                    "watercooled",
-                    "degradation_year1",
-                    "degradation_year2",
-                    "degradation_year3plus"
+                    "watercooled"
                   ],
                   "description": "* Number of units of this miner model to deploy",
                   "nullable": false
@@ -273,6 +270,16 @@
               "injectionRatePercent": {
                 "type": "number",
                 "nullable": false
+              },
+              "capacityFactorPercent": {
+                "type": "number",
+                "description": "Share of its rated power the solar field delivers averaged over the year, percent (default 20, held to 5-40). Sizes the field: installed kW = covered kW / capacity factor.",
+                "nullable": true
+              },
+              "includeCommissioningInCapex": {
+                "type": "boolean",
+                "description": "Default true: the solar build is part of totalCapex. Send false only for a solar farm paid for outside this project; its savings still count, so payback, NPV and IRR then leave its cost out.",
+                "nullable": true
               }
             },
             "required": [
@@ -630,7 +637,15 @@
           },
           "electricalCurrentAmps": {
             "type": "number",
-            "description": "* Required transformer capacity (kVA)"
+            "description": "The whole load as one 220 V single-phase circuit (A). On a three-phase supply this is the sum of the three line currents; size conductors from lineCurrentAmps."
+          },
+          "electricalPhases": {
+            "type": "number",
+            "description": "Phases of the supply: 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1"
+          },
+          "lineCurrentAmps": {
+            "type": "number",
+            "description": "Current in each line conductor (A), at 220 V line to neutral (380 V between lines on three phases), balanced load, unity power factor"
           },
           "transformerKva": {
             "type": "number",
@@ -641,12 +656,15 @@
             "description": "* Total copper cable cost (USD)"
           },
           "cableCost": {
+            "type": "number"
+          },
+          "rackUnits": {
             "type": "number",
-            "description": "* Rack hardware cost (USD, 0 if using containers)"
+            "description": "Rack units priced: 2.4 m bays of steel shelving, counted from each miner model's dimensions (50 of the common air-cooled chassis per bay). Containers are fitted with the same shelving."
           },
           "rackCost": {
             "type": "number",
-            "description": "* Container hardware cost (USD, 0 if using racks)"
+            "description": "Shelving cost (USD): rackUnits × $700, charged for open racks and for the shelving inside containers"
           },
           "containerCost": {
             "type": "number",
@@ -658,7 +676,11 @@
           },
           "solarCapex": {
             "type": "number",
-            "description": "* Total deployment labor cost (USD)"
+            "description": "Solar farm build cost (USD): installed kW x cost per kW. Reported whether or not it is inside totalCapex."
+          },
+          "solarCapexInTotal": {
+            "type": "number",
+            "description": "The part of solarCapex inside totalCapex (USD): all of it, or 0 when solar.includeCommissioningInCapex is false"
           },
           "laborCost": {
             "type": "number",
@@ -710,13 +732,17 @@
           "monthlyKwh",
           "heatOutputBtuPerHour",
           "electricalCurrentAmps",
+          "electricalPhases",
+          "lineCurrentAmps",
           "transformerKva",
           "transformerCost",
           "cableCost",
+          "rackUnits",
           "rackCost",
           "containerCost",
           "coolingCost",
           "solarCapex",
+          "solarCapexInTotal",
           "laborCost",
           "cablesAndBreakers",
           "dryCoolerCapex",
@@ -754,7 +780,15 @@
               },
               "electricalCurrentAmps": {
                 "type": "number",
-                "description": "* Required transformer capacity (kVA)"
+                "description": "The whole load as one 220 V single-phase circuit (A). On a three-phase supply this is the sum of the three line currents; size conductors from lineCurrentAmps."
+              },
+              "electricalPhases": {
+                "type": "number",
+                "description": "Phases of the supply: 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1"
+              },
+              "lineCurrentAmps": {
+                "type": "number",
+                "description": "Current in each line conductor (A), at 220 V line to neutral (380 V between lines on three phases), balanced load, unity power factor"
               },
               "transformerKva": {
                 "type": "number",
@@ -765,12 +799,15 @@
                 "description": "* Total copper cable cost (USD)"
               },
               "cableCost": {
+                "type": "number"
+              },
+              "rackUnits": {
                 "type": "number",
-                "description": "* Rack hardware cost (USD, 0 if using containers)"
+                "description": "Rack units priced: 2.4 m bays of steel shelving, counted from each miner model's dimensions (50 of the common air-cooled chassis per bay). Containers are fitted with the same shelving."
               },
               "rackCost": {
                 "type": "number",
-                "description": "* Container hardware cost (USD, 0 if using racks)"
+                "description": "Shelving cost (USD): rackUnits × $700, charged for open racks and for the shelving inside containers"
               },
               "containerCost": {
                 "type": "number",
@@ -782,7 +819,11 @@
               },
               "solarCapex": {
                 "type": "number",
-                "description": "* Total deployment labor cost (USD)"
+                "description": "Solar farm build cost (USD): installed kW x cost per kW. Reported whether or not it is inside totalCapex."
+              },
+              "solarCapexInTotal": {
+                "type": "number",
+                "description": "The part of solarCapex inside totalCapex (USD): all of it, or 0 when solar.includeCommissioningInCapex is false"
               },
               "laborCost": {
                 "type": "number",
@@ -834,13 +875,17 @@
               "monthlyKwh",
               "heatOutputBtuPerHour",
               "electricalCurrentAmps",
+              "electricalPhases",
+              "lineCurrentAmps",
               "transformerKva",
               "transformerCost",
               "cableCost",
+              "rackUnits",
               "rackCost",
               "containerCost",
               "coolingCost",
               "solarCapex",
+              "solarCapexInTotal",
               "laborCost",
               "cablesAndBreakers",
               "dryCoolerCapex",
@@ -1947,15 +1992,15 @@
           },
           "degradation_year1": {
             "type": "number",
-            "description": "Annual hashrate degradation % in year 1"
+            "description": "Deprecated placeholder: 2 on every row, unsourced, read by no calculation. The forecast uses asicDegradationPercent."
           },
           "degradation_year2": {
             "type": "number",
-            "description": "Annual hashrate degradation % in year 2"
+            "description": "Deprecated placeholder: 5 on every row. See degradation_year1."
           },
           "degradation_year3plus": {
             "type": "number",
-            "description": "Annual hashrate degradation % in year 3+"
+            "description": "Deprecated placeholder: 8 on every row. See degradation_year1."
           },
           "cooling": {
             "type": "string",
@@ -2417,7 +2462,7 @@
       "get": {
         "operationId": "get-miners",
         "summary": "List all ASIC miners",
-        "description": "Returns the complete catalog of Bitcoin ASIC mining hardware (industrial and home units) with specs, pricing and degradation curves. Every row carries its price provenance (price_basis, price_as_of, price_source) and a spec_source URL; status marks current, legacy and announced (not yet shipping) models. Check GET /updates for the last refresh date.",
+        "description": "Returns the complete catalog of Bitcoin ASIC mining hardware (industrial and home units) with specs and pricing. Every row carries its price provenance (price_basis, price_as_of, price_source) and a spec_source URL; status marks current, legacy and announced (not yet shipping) models. Check GET /updates for the last refresh date.",
         "tags": [
           "Miners"
         ],

@@ -30,8 +30,25 @@ describe('share links', () => {
     expect((await decodeShare(s))!.config.miners).toEqual(custom);
   });
 
+  it('reads a link written before solar CAPEX was counted by default, and counts it', async () => {
+    // What the previous version wrote for a farm with 30% solar: its own default, false, came along with the coverage
+    const old = { v: 1, c: { solar: { coveragePercent: 30, installationCostPerKw: 1200, maintenancePercentPerYear: 1, injectionRatePercent: 100, includeCommissioningInCapex: false }, miners: [{ id: 's21-xp', q: 10 }] } };
+    const link = `j${Buffer.from(JSON.stringify(old)).toString('base64url')}`;
+    const decoded = await decodeShare(link);
+    expect(decoded!.config.solar).toMatchObject({ coveragePercent: 30, includeCommissioningInCapex: true });
+    expect(decoded!.config.miners[0]).toMatchObject({ quantity: 10 });
+  });
+
+  it('keeps a choice to leave solar out of CAPEX in a link written now', async () => {
+    const base = buildPresetConfig(getPreset('garage'));
+    const config = { ...base, solar: { ...base.solar, coveragePercent: 30, includeCommissioningInCapex: false } };
+    const decoded = await decodeShare(await encodeShare({ config }));
+    expect(decoded!.config.solar.includeCommissioningInCapex).toBe(false);
+  });
+
   it('rejects garbage', async () => {
     expect(await decodeShare('jnot-json')).toBeNull();
     expect(await decodeShare('x123')).toBeNull();
+    expect(await decodeShare(`j${Buffer.from(JSON.stringify({ v: 3, c: { miners: [] } })).toString('base64url')}`)).toBeNull();
   });
 });

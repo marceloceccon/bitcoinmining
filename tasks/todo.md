@@ -793,7 +793,7 @@ Goal: the farm the calculator designs, drawn to scale in three.js. In the user's
 - A 42U rack holds about 10 current air-cooled units, not 50. The twin draws the 50 as an open shelving bay.
 - The current figure puts the whole load on one 220 V circuit (1,740 A for Small Farm); its three-phase transformer carries 580 A per line.
 - Small farms get the catalog's largest fan regardless of need: Home runs one at 160x the required air.
-- Catalog: `D4-267-6X800` lists 13,054 m3/h of air where its siblings list about 120,000. Not changed; worth checking against the maker's sheet.
+- Catalog: `D4-267-6X800` lists 13,054 m3/h of air where its siblings list about 120,000. Not changed then; corrected in section 13.
 
 **Decisions made while building**
 - The 3D library's HTML label helper threw on removal (a React `removeChild` error), so labels are the page's own elements, positioned by the scene each frame. Labels that would cover each other slide apart (`lib/twin/labels.ts`), and their leader lines are drawn on the same page layer so they still meet.
@@ -810,4 +810,23 @@ Goal: the farm the calculator designs, drawn to scale in three.js. In the user's
 **Not verified**
 - Frame rate on a real GPU: this environment renders WebGL in software only. Measured instead: 23 draw calls / 4k triangles (Small Farm), 23 / 38k (Industrial), 29 / 260k (12,000 miners in 48 containers), all without shadows.
 - The paths reserved for real hardware (the hero's own upgrade to 3D, moving frames, shadows, the orbit) were run and looked at with the software renderer made to report itself as a graphics card (`asGraphicsCard` in `e2e/twin.spec.ts`). That shows they work and draw correctly. It says nothing about speed, and the 2x pixel ratio was not exercised.
+
+---
+
+## 13. Review findings (2026-12-27, branch `fix/review-findings`)
+
+An outside review of `main` at `6aecd8d` listed eight findings. The owner asked for the fixes in the same batch as the visual revamp of the twin (section 14). This supersedes "leave the money alone" from section 12 for these findings only. One commit per finding.
+
+- [x] **1. Rack capacity fixed at 50 (high).** The rack unit is now one 2.4 m × 2.0 m bay of long-span shelving, and its capacity follows from each model's size (50 for S19/S21, 45 for S21 XP, 66 for S21 XP Hyd). The 42U description was the error, not the 50 for the common chassis; pricing 42U frames would have charged five times the racks. One plan (`lib/racking.ts`) counts for cost and labor and is what the twin draws. Small Farm CAPEX +$850, Industrial −$1,700.
+- [x] **2. Solar savings without solar cost (high).** Solar CAPEX is in the total by default, also when the field is absent; turning it off shows a notice next to the payback. The field is sized by capacity factor (20% unless set) instead of twice the covered load, which makes it 2.5 times larger. Maintenance is no longer charged twice on solar.
+- [x] **3. Injection rate (medium).** Applied to the exported share only; a half-sine mean day decides the share.
+- [x] **4. Current on one 220 V line (medium).** `electricalPhases` and `lineCurrentAmps` added; the single-phase total keeps its name and value.
+- [x] **5. Month labels (low).** `addMonths` keeps the day and clamps to the month's end.
+- [x] **6. Per-miner degradation fields (low).** Neither wired in nor removed: every row holds the same unsourced 2/5/8, so the fields are marked deprecated and documented as unused. Removing them from the API is a later, deliberate change.
+- [x] **7. Dry cooler `D4-267-6X800` airflow (low).** 13,054 → 130,154 m³/h, derived from its siblings' airflow per fan; no maker's sheet found.
+- [x] **8. Modelling limits (optional).** Recorded in ARCHITECTURE.md section 20 and 23, nothing built: flat fees, hashrate growth compounding from month 1, the age of the offline snapshot, frame rate unmeasured on a real GPU.
+
+**Found on the way, not changed**
+- `public/openapi.json`: the generator attaches a `/** */` comment to the field before it, so almost every description in the schemas sits one field too early (and starts with a stray `*`). Fields documented with a trailing `//` comment come out right; the fields added here use that form. Converting the rest is mechanical and belongs in its own change.
+- The labor panel always counts one transformer's hours; the engine counts them only when a transformer is selected.
 

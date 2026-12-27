@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { generateForecast, scenarioBtcPrice } from '@/lib/forecasting';
+import { addMonths, generateForecast, scenarioBtcPrice } from '@/lib/forecasting';
 import { hashpriceUsdPerPhDay } from '@/lib/bitcoin';
 import type { FarmConfig, ForecastParams, MarketSnapshot } from '@/types';
 
@@ -796,5 +796,75 @@ describe('minerEconomics (comparison table / compare_miners)', () => {
     expect(e.paybackDays).toBeCloseTo(3454 / e.profitPerDayUsd, 6);
     const pricey = minerEconomics({ hash_rate_ths: 270, power_watts: 3645, price_usd: 3454 }, market, { electricityPriceKwh: 1, uptimePercent: 100, poolFeePercent: 0 });
     expect(pricey.paybackDays).toBeNull();
+  });
+});
+
+describe('Forecast month dates', () => {
+  it('a forecast that starts on the 31st shows every calendar month once', () => {
+    // Local noon, so the calendar day is the same in any time zone the tests run in
+    const start = new Date(2027, 0, 31, 12);
+    const periods = generateForecast(makeFarmConfig(10), makeParams({ months: 24 }), MARKET, start).periods;
+    const months = periods.map((period) => period.date.getFullYear() * 12 + period.date.getMonth());
+    expect(months[0]).toBe(2027 * 12 + 1); // February, not March
+    months.forEach((month, index) => expect(month).toBe(months[0] + index));
+  });
+
+  it('keeps the day of the month where the month has it, and its last day where it does not', () => {
+    const start = new Date(2027, 0, 31, 12);
+    expect(addMonths(start, 1).getDate()).toBe(28);
+    expect(addMonths(start, 2).getDate()).toBe(31);
+    expect(addMonths(start, 3).getDate()).toBe(30);
+    expect(addMonths(new Date(2027, 0, 31, 12), 13).getDate()).toBe(29); // February 2028, a leap year
+    expect(addMonths(new Date(2026, 9, 3, 12), 5).getDate()).toBe(3);
+    expect(start.getDate()).toBe(31); // the argument is not changed
+  });
+});
+
+describe('Deprecated per-miner degradation fields', () => {
+  it('do not move the forecast: only asicDegradationPercent does', () => {
+    const config = makeFarmConfig(50);
+    const without: FarmConfig = {
+      ...config,
+      miners: config.miners.map(({ miner, quantity }) => ({
+        miner: { ...miner, degradation_year1: undefined, degradation_year2: undefined, degradation_year3plus: undefined },
+        quantity,
+      })),
+    };
+    const extreme: FarmConfig = {
+      ...config,
+      miners: config.miners.map(({ miner, quantity }) => ({ miner: { ...miner, degradation_year1: 50, degradation_year2: 50, degradation_year3plus: 50 }, quantity })),
+    };
+    const base = generateForecast(config, makeParams(), MARKET, NOW);
+    expect(generateForecast(without, makeParams(), MARKET, NOW).summary.totalBtcMined).toBe(base.summary.totalBtcMined);
+    expect(generateForecast(extreme, makeParams(), MARKET, NOW).summary.totalBtcMined).toBe(base.summary.totalBtcMined);
+    expect(generateForecast(config, makeParams({ asicDegradationPercent: 20 }), MARKET, NOW).summary.totalBtcMined).toBeLessThan(base.summary.totalBtcMined);
+  });
+});
+
+describe('Solar in the forecast', () => {
+  const withSolar = (includeCommissioningInCapex?: boolean): FarmConfig => {
+    const base = makeFarmConfig(100);
+    return { ...base, solar: { ...base.solar, coveragePercent: 50, injectionRatePercent: 100, includeCommissioningInCapex: includeCommissioningInCapex as boolean } };
+  };
+
+  it('pays for the panels whose savings it counts, also when the config does not say', async () => {
+    const { calculateSolarCapex } = await import('@/lib/calculations');
+    const solarCapex = calculateSolarCapex(withSolar(true));
+    expect(solarCapex).toBeGreaterThan(0);
+    const included = generateForecast(withSolar(true), makeParams(), MARKET, NOW);
+    const unset = generateForecast(withSolar(undefined), makeParams(), MARKET, NOW);
+    const excluded = generateForecast(withSolar(false), makeParams(), MARKET, NOW);
+    expect(unset.totalCapex).toBe(included.totalCapex);
+    expect(included.totalCapex - excluded.totalCapex).toBeCloseTo(solarCapex, 6);
+    // The farm costs the same to run either way, so the two differ by the build cost and nothing else.
+    expect(excluded.summary.totalCosts).toBeCloseTo(included.summary.totalCosts, 6);
+    expect(excluded.summary.npv - included.summary.npv).toBeCloseTo(solarCapex, 2);
+    expect(included.summary.roiPercent).toBeLessThan(excluded.summary.roiPercent);
+  });
+
+  it('lowers the grid bill by the coverage when every exported kWh is credited', () => {
+    const none = generateForecast(makeFarmConfig(100), makeParams(), MARKET, NOW).periods[0].electricityCostUsd;
+    const half = generateForecast(withSolar(true), makeParams(), MARKET, NOW).periods[0].electricityCostUsd;
+    expect(half).toBeCloseTo(none / 2, 6);
   });
 });

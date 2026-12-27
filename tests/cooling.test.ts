@@ -136,3 +136,17 @@ describe('one sizing path: store, engine and Thermal tab agree', () => {
     expect(hydroOnly.dryCoolerSelections).toHaveLength(1);
   });
 });
+
+describe('dry cooler catalog: airflow column', () => {
+  it('every 800 mm fan in the D4 series moves 19,000 to 22,000 m³/h, so a slipped digit fails here', () => {
+    const series = DRY_COOLERS.filter((cooler) => cooler.model.startsWith('D4-'));
+    expect(series.length).toBeGreaterThan(10);
+    for (const cooler of series) {
+      const fans = Number(/-(\d+)X800$/.exec(cooler.model)?.[1]);
+      expect(fans, cooler.model).toBeGreaterThan(0);
+      const perFan = cooler.air_flow_m3h / fans;
+      expect(perFan, `${cooler.model}: ${Math.round(perFan)} m³/h per fan`).toBeGreaterThan(19_000);
+      expect(perFan, `${cooler.model}: ${Math.round(perFan)} m³/h per fan`).toBeLessThan(22_000);
+    }
+  });
+});

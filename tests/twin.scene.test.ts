@@ -173,7 +173,7 @@ describe('named camera positions', () => {
       const [unit] = layout.housing;
       const box = minersBox(unit)!;
       const view = presetView(layout, 'inside', 16 / 9, 32, { sides: 0.36, bottom: 0.2 });
-      // The bay is built for 50, so its few miners sit at one end: the view is centred on them, not on the bay
+      // A bay holds dozens, so its few miners sit at one end of the lowest shelf: the view is centred on them, not on the bay
       for (const axis of [0, 2]) {
         expect(view.target[axis]).toBeGreaterThanOrEqual(box.min[axis]);
         expect(view.target[axis]).toBeLessThanOrEqual(box.max[axis]);

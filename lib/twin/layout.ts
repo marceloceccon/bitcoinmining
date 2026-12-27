@@ -4,21 +4,23 @@
  * deterministic, with stable keys, like lib/schematicLayout.ts.
  *
  * The rule that keeps it honest: the scene always shows the engine's counts
- * (miners, 250 per container, 50 per rack, its transformers, the selected
- * fans and dry coolers). What does not fit at the twin's clearances is still
- * drawn where it would have to go and flagged; nothing is quietly corrected.
+ * (miners, 250 per container, its shelving bays, its transformers, the
+ * selected fans and dry coolers). Bays are filled by the engine's own rack
+ * plan (lib/racking.ts). What does not fit a container at the twin's
+ * clearances is still drawn where it would have to go and flagged; nothing is
+ * quietly corrected.
  */
 import type { AirFanModel, DryCoolerModel, FarmConfig, Miner } from '@/types';
 import type { FarmReport } from '@/lib/farmReport';
 import {
   CONTAINER_MINERS_CAPACITY,
-  RACK_MINERS_CAPACITY,
   calculateSolarAreaSqm,
   calculateSolarInstalledKw,
   calculateSolarPanelCount,
 } from '@/lib/calculations';
 import { AIR_FANS, DRY_COOLERS } from '@/lib/catalog';
 import { autoSelectTransformer } from '@/lib/transformerData';
+import { SHELVING_BAY, planRacks, type BayFill } from '@/lib/racking';
 import {
   ALLOWANCE,
   CONTAINER,
@@ -29,11 +31,10 @@ import {
   containerCapacity,
   coolingClass,
   minerDimensions,
-  rackBayShape,
+  bayShape,
   shelfFit,
   transformerEnvelope,
   RACK_POST,
-  type BayShape,
 } from './physical';
 import { faceVelocity, siteFlows } from './flows';
 import { siteFindings } from './checks';
@@ -235,40 +236,62 @@ function buildContainer(index: number, cx: number, cz: number, portions: Portion
   };
 }
 
-function buildBay(index: number, cx: number, cz: number, facing: 1 | -1, shape: BayShape, portions: Portion[], parasiticPercent: number, drawMiners: boolean): HousingUnit {
+/** One shelving bay, filled as the engine's rack plan fills it: one model per shelf, each shelf from the front end back. */
+function buildBay(index: number, cx: number, cz: number, facing: 1 | -1, depth: number, fills: BayFill[], portions: Portion[], parasiticPercent: number, drawMiners: boolean): HousingUnit {
   const key = `rack-${index}`;
-  const wall: Wall = {
-    key,
-    housingKey: key,
-    // Columns run from the front end of the bay to the back; the miners blow across the bay.
-    start: [cx + facing * (shape.depth / 2), 0, cz + shape.shelfLength / 2],
-    along: [0, 0, -1],
-    exhaust: [facing, 0, 0],
-    clearLength: shape.shelfLength,
-    clearHeight: ALLOWANCE.reach - ALLOWANCE.shelfBase,
-    plenum: RACK_POST,
-    cursor: 0,
-    overflowHeight: 0,
-    count: 0,
-  };
+  const shape = bayShape(0);
+  const exhaust: V3 = [facing, 0, 0];
+  const along: V3 = [0, 0, -1];
+  const yaw = Math.atan2(exhaust[0], exhaust[2]);
+  // Where the clear shelf length starts, on the bay's exhaust face at floor level
+  const start: V3 = [cx + facing * (depth / 2), 0, cz + SHELVING_BAY.length / 2];
   const grids: MinerGrid[] = [];
-  let overflow = 0;
-  for (const portion of portions) overflow += placeOnWall(wall, portion, grids);
+  const held: Portion[] = [];
+  for (const fill of fills) {
+    const portion = portions[fill.row];
+    const { dims } = portion;
+    held.push({ ...portion, count: fill.count });
+    const shelfLine = add(start, mul(exhaust, -(RACK_POST + dims.length / 2)));
+    const full = Math.floor(fill.count / fill.fit.perShelf);
+    const blocks = [
+      { suffix: '', levels: full, count: full * fill.fit.perShelf, level: 0 },
+      { suffix: '/top', levels: 1, count: fill.count - full * fill.fit.perShelf, level: full },
+    ];
+    for (const block of blocks) {
+      if (block.count <= 0) continue;
+      grids.push({
+        key: `${key}/${portion.row}${block.suffix}`,
+        housingKey: key,
+        minerId: portion.miner.id,
+        minerName: portion.miner.name,
+        cooling: portion.cooling,
+        dims,
+        origin: add(shelfLine, add(mul(along, fill.fit.pitch / 2), [0, ALLOWANCE.shelfBase + fill.bottom + block.level * fill.fit.step + dims.height / 2, 0])),
+        colStep: mul(along, fill.fit.pitch),
+        levelStep: [0, fill.fit.step, 0],
+        levels: block.levels,
+        count: block.count,
+        yaw,
+        overflow: false,
+      });
+    }
+  }
+  const capacity = fills.length > 0 ? fills[0].fit.capacity : 0;
   return {
     key,
     kind: 'rack',
     index,
     center: [cx, shape.height / 2, cz],
-    size: [shape.length, shape.height, shape.depth],
+    size: [shape.length, shape.height, depth],
     yaw: (facing * Math.PI) / 2,
-    miners: portions.reduce((total, portion) => total + portion.count, 0),
-    engineCapacity: RACK_MINERS_CAPACITY,
-    physicalCapacity: shape.columns * shape.levels,
-    overflow,
+    miners: held.reduce((total, portion) => total + portion.count, 0),
+    engineCapacity: capacity,
+    physicalCapacity: capacity,
+    overflow: 0,
     aisle: null,
     exhaust: [facing, 0],
     grids: drawMiners ? grids : [],
-    ...unitLoads(portions, parasiticPercent),
+    ...unitLoads(held, parasiticPercent),
   };
 }
 
@@ -416,7 +439,9 @@ export function layoutSite(config: FarmConfig, report: FarmReport): SiteLayout {
   let blockWidth = 0;
   let blockDepth = 0;
   let minersDrawn = 0;
-  const racks = Math.ceil(totalMiners / RACK_MINERS_CAPACITY);
+  // The engine's own rack plan: the bays it prices are the bays drawn.
+  const rackPlan = planRacks(portions, infrastructure === 'racks' ? DRAW_CAP.housing : 0);
+  const racks = rackPlan.bays;
   const housingUnits = infrastructure === 'containers' ? Math.ceil(totalMiners / CONTAINER_MINERS_CAPACITY) : racks;
   const housingDrawn = Math.min(housingUnits, DRAW_CAP.housing);
   /** Units that share a distribution panel: each container, or each line of bays */
@@ -445,12 +470,10 @@ export function layoutSite(config: FarmConfig, report: FarmReport): SiteLayout {
       });
     }
   } else if (housingDrawn > 0) {
-    const shapes = Array.from({ length: housingDrawn }, (_, index) => {
-      const unitPortions = slicePortions(portions, index * RACK_MINERS_CAPACITY, (index + 1) * RACK_MINERS_CAPACITY);
-      return { unitPortions, shape: rackBayShape(unitPortions[0].dims) };
-    });
-    const cellLength = Math.max(...shapes.map(({ shape }) => shape.length));
-    const cellDepth = Math.max(...shapes.map(({ shape }) => shape.depth));
+    const longest = (fills: BayFill[]) => fills.reduce((max, fill) => Math.max(max, portions[fill.row].dims.length), 0);
+    const cellLength = bayShape(0).length;
+    // Every bay of the room is as deep as its deepest one, so the lines stay straight.
+    const cellDepth = bayShape(Math.max(...rackPlan.drawn.map(longest))).depth;
     const stepX = cellDepth + ALLOWANCE.rackAisle;
     const stepZ = cellLength + BAY_GAP;
     const perLine = Math.ceil(housingDrawn / Math.max(1, Math.round(Math.sqrt((housingDrawn * stepZ * 1.6) / stepX))));
@@ -458,12 +481,12 @@ export function layoutSite(config: FarmConfig, report: FarmReport): SiteLayout {
     const margin = ALLOWANCE.rackAisle;
     blockWidth = 2 * margin + lines * cellDepth + (lines - 1) * ALLOWANCE.rackAisle;
     blockDepth = 2 * margin + perLine * stepZ - BAY_GAP;
-    shapes.forEach(({ unitPortions, shape }, index) => {
+    rackPlan.drawn.forEach((fills, index) => {
       const line = Math.floor(index / perLine);
       const cx = margin + cellDepth / 2 + line * stepX;
       const cz = blockDepth / 2 - margin - cellLength / 2 - (index % perLine) * stepZ;
       // Neighbouring lines blow at each other, so hot and cold aisles alternate.
-      const unit = buildBay(index, cx, cz, line % 2 === 0 ? 1 : -1, shape, unitPortions, parasitic, minersDrawn < DRAW_CAP.miners);
+      const unit = buildBay(index, cx, cz, line % 2 === 0 ? 1 : -1, cellDepth, fills, portions, parasitic, minersDrawn < DRAW_CAP.miners);
       minersDrawn += unit.grids.reduce((total, grid) => total + grid.count, 0);
       housing.push(unit);
       if (!rackLines[line]) rackLines[line] = { x: cx, units: [] };

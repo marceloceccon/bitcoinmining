@@ -582,7 +582,7 @@ export default function FarmExperience() {
               <Readout
                 label="Current"
                 value={flows.ampsPerLine !== null ? `${formatNumber(flows.ampsPerLine)} A per line` : `${formatNumber(flows.ampsSinglePhase)} A`}
-                note={flows.ampsPerLine !== null ? `${formatNumber(flows.ampsSinglePhase)} A as one 220 V circuit` : "single-phase, 220 V"}
+                note={flows.ampsPerLine !== null ? "three-phase, 380/220 V" : "single-phase, 220 V"}
               />
               {flows.airHeatKw > 0 && (
                 <Readout

@@ -60,3 +60,12 @@ describe('data/miners.json (schema v2)', () => {
     expect(true).toBe(true);
   });
 });
+
+describe('deprecated degradation fields', () => {
+  it('are the same placeholder on every row, which is why no calculation reads them', async () => {
+    const { MINERS } = await import('@/lib/catalog');
+    for (const miner of MINERS) {
+      expect([miner.degradation_year1, miner.degradation_year2, miner.degradation_year3plus], miner.id).toEqual([2, 5, 8]);
+    }
+  });
+});

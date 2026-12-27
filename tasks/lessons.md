@@ -12,6 +12,7 @@ Patterns to keep (and mistakes not to repeat) on this project.
 - **`pkill -f`/`grep | kill` can kill your own shell** when the pattern appears in the command line, heredocs included. Put the kill commands in a script file written with the Write tool.
 - Don't name a loop variable `path`: zsh ties it to `$PATH` and every later command "isn't found".
 - `$VAR` holding a command doesn't word-split in zsh. Use a function or a bash script file.
+- **Never symlink `node_modules` into a second checkout and run `pnpm` there.** pnpm re-links the top-level packages relative to the directory it runs in, so the real `node_modules` ended up pointing through the scratch worktree, and broke when that was removed (2026-12-27; repaired with `pnpm install --frozen-lockfile --offline`). To build another commit for comparison, copy the repo or give the worktree its own install.
 - `pnpm cf:build` fails here with `EACCES ... .open-next/.build`: Node 24's native `fs.cpSync` can't write to the virtiofs workspace mount. It's not a project bug (Cloudflare CI is fine). To test locally, copy the repo to the scratchpad and build there.
 
 ## Next.js

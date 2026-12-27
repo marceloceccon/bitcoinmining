@@ -7,13 +7,16 @@ import Slider from "./ui/Slider";
 import Input from "./ui/Input";
 import Tooltip from "./ui/Tooltip";
 import { useFarmStore } from "@/lib/store";
-import { formatNumber } from "@/lib/utils";
+import { formatNumber, formatUsd } from "@/lib/utils";
 import {
   calculateSolarPanelCount,
   calculateSolarAreaSqm,
   calculateSolarAreaSqft,
   calculateEffectiveSolarCoverage,
+  calculateSolarCapex,
   calculateSolarInstalledKw,
+  calculateSolarSplit,
+  DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT,
 } from "@/lib/calculations";
 
 export default function EnergyTab() {
@@ -30,6 +33,8 @@ export default function EnergyTab() {
       areaSqft: calculateSolarAreaSqft(config),
       effectiveCoverage: calculateEffectiveSolarCoverage(config),
       installedKw: calculateSolarInstalledKw(config),
+      split: calculateSolarSplit(config),
+      capex: calculateSolarCapex(config),
     };
   }, [config]);
 
@@ -170,11 +175,28 @@ export default function EnergyTab() {
             onChange={(e) =>
               updateSolar({ coveragePercent: parseFloat(e.target.value) })
             }
-            tooltip="The percentage of your farm's electricity demand covered by solar generation on an annualized basis. At 100%, your farm runs entirely on solar during peak hours but may rely on the grid at night."
+            tooltip="The share of your farm's yearly electricity that the solar field generates. A farm runs day and night, so it can use at most about half of its energy straight from the panels; the rest of what they generate is exported to the grid by day and bought back at night."
           />
 
           {config.solar.coveragePercent > 0 && (
             <>
+              {/* Capacity factor */}
+              <Slider
+                label="Solar Capacity Factor"
+                unit="%"
+                min={10}
+                max={35}
+                step={1}
+                value={config.solar.capacityFactorPercent ?? DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT}
+                onChange={(e) =>
+                  updateSolar({ capacityFactorPercent: parseFloat(e.target.value) })
+                }
+                tooltip="What the solar field delivers averaged over the year, as a share of its rated power. It sets the size of the field: 100 kW of average output at 20% needs 500 kW of panels. Utility-scale plants commissioned worldwide in 2024 averaged 17.4% (IRENA); the United States fleet averages about 24% (LBNL). Cloudy or high-latitude sites sit lower, desert sites with trackers higher."
+              />
+              <p className="text-xs text-muted -mt-2">
+                Sizes the field: installed kW = covered kW ÷ capacity factor.
+              </p>
+
               {/* Daytime Injection Rate */}
               <Slider
                 label="Daytime Injection Rate"
@@ -205,10 +227,12 @@ export default function EnergyTab() {
                 <div className="flex-1">
                   <div className="flex items-center gap-1 text-sm font-medium text-fg-2">
                     Include Solar Farm Commissioning on Capex
-                    <Tooltip content="Enable this if you are commissioning the solar farm as part of the mining farm build. When on, the solar installation cost is added to the project's total CAPEX alongside miners, racks, and cabling. When off, the solar farm is treated as a separate project and only its monthly maintenance affects your mining farm's OPEX." />
+                    <Tooltip content="On by default: the solar installation cost is part of the project's total CAPEX alongside miners, racks and cabling, so payback, NPV and IRR pay for the panels whose savings they count. Turn it off only if the solar farm is already built or is paid for outside this project. Its savings and its maintenance still count then, and the results say that its cost is left out." />
                   </div>
                   <p className="text-xs text-muted mt-0.5">
-                    Rolls the full solar build estimate into the mining farm&apos;s total CAPEX.
+                    {config.solar.includeCommissioningInCapex === false
+                      ? `Off: the ${formatUsd(solarStats ? solarStats.capex : 0)} solar build is left out of CAPEX, payback, NPV and IRR, while its savings still count.`
+                      : "The full solar build estimate is part of the mining farm's total CAPEX."}
                   </p>
                 </div>
               </label>
@@ -256,12 +280,20 @@ export default function EnergyTab() {
                   <p className="font-semibold text-warn">
                     Solar reduces grid electricity by{" "}
                     {solarStats ? solarStats.effectiveCoverage.toFixed(1) : config.solar.coveragePercent}%
-                    {config.solar.injectionRatePercent < 100 && (
+                    {config.solar.injectionRatePercent < 100 && solarStats && solarStats.split.exportedPercent > 0 && (
                       <span className="text-warn font-normal">
                         {" "}(nominal {config.solar.coveragePercent}%, after injection tax)
                       </span>
                     )}
                   </p>
+                  {solarStats && (
+                    <p className="text-muted">
+                      • {solarStats.split.directPercent.toFixed(1)}% of the farm&apos;s energy is used straight from the panels
+                      {solarStats.split.exportedPercent > 0
+                        ? `; ${solarStats.split.exportedPercent.toFixed(1)}% is exported by day and credited at ${config.solar.injectionRatePercent}%`
+                        : "; nothing is exported at this coverage"}
+                    </p>
+                  )}
                   {solarStats && (
                     <>
                       <p className="text-muted">
@@ -280,11 +312,15 @@ export default function EnergyTab() {
                       </p>
                     </>
                   )}
+                  {solarStats && (
+                    <p className="text-muted">
+                      • Build cost:{" "}
+                      <span className="font-semibold text-fg">{formatUsd(solarStats.capex)}</span>
+                      {config.solar.includeCommissioningInCapex === false ? ", not in the farm's CAPEX" : ", in the farm's CAPEX"}
+                    </p>
+                  )}
                   <p className="text-muted">
-                    • 10-year straight-line depreciation
-                  </p>
-                  <p className="text-muted">
-                    • Daytime injection + grid fallback
+                    • Net metering assumed: no batteries, the grid carries the night
                   </p>
                 </div>
               </div>

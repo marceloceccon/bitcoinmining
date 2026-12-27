@@ -3,18 +3,17 @@ import { MINERS } from '@/lib/catalog';
 import { TRANSFORMERS } from '@/lib/transformerData';
 import { requiredAirflowM3h } from '@/lib/cooling';
 import siteEquipment from '@/data/siteEquipment.json';
+import { SHELF } from '@/lib/racking';
 import {
   ALLOWANCE,
   CONTAINER,
   MINER_DIMENSION_ROWS,
   PV_MODULE,
-  RACK_42U,
   containerAisle,
   containerCapacity,
   coolingClass,
   minerDimensions,
-  rack42uCapacity,
-  rackBayShape,
+  bayShape,
   shelfFit,
   transformerEnvelope,
 } from '@/lib/twin/physical';
@@ -104,8 +103,9 @@ describe('physical envelopes', () => {
     expect(transformerEnvelope(600, 3)).toMatchObject({ basis: 'estimate', width: 2.261 });
   });
 
-  it('describes a 42U rack and a 400 W module', () => {
-    expect(RACK_42U.usableHeight).toBeCloseTo(1.8669, 4);
+  it('describes a shelving bay and a 400 W module', () => {
+    expect(siteEquipment.shelving_bay).toMatchObject({ length_mm: 2400, height_mm: 2000, depth_mm: 600 });
+    expect(siteEquipment.shelving_bay.source).toMatch(/^https:\/\//);
     expect(PV_MODULE).toMatchObject({ length: 1.722, width: 1.134, watts: 400 });
   });
 });
@@ -130,16 +130,13 @@ describe('fit arithmetic', () => {
     expect(containerAisle(0.9)).toBeLessThan(ALLOWANCE.minAisle);
   });
 
-  it('sizes a rack bay for the engine 50 miners within reach', () => {
-    const bay = rackBayShape(s21xp);
-    expect(bay).toMatchObject({ levels: 5, columns: 10 });
-    expect(bay.length).toBeCloseTo(2.59);
-    expect(bay.height).toBeLessThanOrEqual(ALLOWANCE.reach);
-    expect(bay.columns * bay.levels).toBeGreaterThanOrEqual(50);
+  it('outlines a shelving bay: 2.4 m of shelf between two posts, as deep as its longest miner needs', () => {
+    expect(bayShape(s21xp.length)).toEqual({ length: 2.5, depth: 0.6, height: 2 });
+    expect(bayShape(0.9).depth).toBeCloseTo(1.0);
   });
 
-  it('fits ten S21 XP on shelves in a 42U rack', () => {
-    expect(rack42uCapacity(s21xp)).toBe(10);
+  it('shares its shelf clearances with the engine rack count', () => {
+    expect(ALLOWANCE).toMatchObject({ minerSideGap: SHELF.sideGap, shelfGap: SHELF.deckGap, shelfBase: SHELF.base });
   });
 });
 

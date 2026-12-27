@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { useFarmStore } from '@/lib/store';
+import { FARM_STORAGE_VERSION, migrateSavedFarm, useFarmStore } from '@/lib/store';
+import { defaultConfig } from '@/lib/defaults';
 import type { Miner, DryCoolerModel, AirFanModel } from '@/types';
 
 // ─── Fixtures ────────────────────────────────────────────────────────
@@ -189,15 +190,41 @@ describe('store: basic invariants', () => {
     expect(useFarmStore.getState().config.regional.taxAdderPercent).toBe(0);
   });
 
-  it('default config has solar.includeCommissioningInCapex: false', () => {
-    expect(useFarmStore.getState().config.solar.includeCommissioningInCapex).toBe(false);
+  it('default config counts the solar build in CAPEX and sizes it at a 20% capacity factor', () => {
+    expect(useFarmStore.getState().config.solar.includeCommissioningInCapex).toBe(true);
+    expect(useFarmStore.getState().config.solar.capacityFactorPercent).toBe(20);
   });
 
   it('updateSolar can toggle includeCommissioningInCapex without losing other solar fields', () => {
-    useFarmStore.getState().updateSolar({ includeCommissioningInCapex: true });
+    useFarmStore.getState().updateSolar({ includeCommissioningInCapex: false });
     const s = useFarmStore.getState().config.solar;
-    expect(s.includeCommissioningInCapex).toBe(true);
+    expect(s.includeCommissioningInCapex).toBe(false);
     expect(s.coveragePercent).toBe(0); // preserved from default
     expect(s.installationCostPerKw).toBe(1200);
   });
 });
+
+describe('store: farms saved by an earlier version', () => {
+  const oldSolar = { coveragePercent: 30, installationCostPerKw: 1200, maintenancePercentPerYear: 1, injectionRatePercent: 100, includeCommissioningInCapex: false };
+  const saved = { config: { ...defaultConfig, solar: oldSolar }, coolingOverridden: true };
+
+  it('counts solar CAPEX in a farm saved before that was the default, and keeps the rest', () => {
+    const migrated = migrateSavedFarm(saved, 1);
+    expect(migrated.config!.solar).toEqual({ ...oldSolar, includeCommissioningInCapex: true });
+    expect(migrated.coolingOverridden).toBe(true);
+    expect(migrated.config!.regional).toEqual(defaultConfig.regional);
+  });
+
+  it('leaves a farm saved by this version as its owner set it', () => {
+    expect(FARM_STORAGE_VERSION).toBe(2);
+    expect(migrateSavedFarm(saved, FARM_STORAGE_VERSION).config!.solar.includeCommissioningInCapex).toBe(false);
+  });
+
+  it('drops shapes it does not know, and survives a version-1 entry with no farm in it', () => {
+    expect(migrateSavedFarm(saved, 0)).toEqual({});
+    expect(migrateSavedFarm(saved, 7)).toEqual({});
+    expect(migrateSavedFarm(null, 1)).toEqual({});
+    expect(migrateSavedFarm({ coolingOverridden: false }, 1)).toEqual({ coolingOverridden: false });
+  });
+});
+

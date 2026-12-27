@@ -43,7 +43,8 @@
         "installationCostPerKw": 1200,
         "maintenancePercentPerYear": 1,
         "injectionRatePercent": 100,
-        "includeCommissioningInCapex": false
+        "capacityFactorPercent": 20,
+        "includeCommissioningInCapex": true
       },
       "regional": {
         "region": "CUSTOM",
@@ -113,9 +114,12 @@
     "monthlyKwh": 1283.99985,
     "heatOutputBtuPerHour": 5997.2724,
     "electricalCurrentAmps": 7.989545454545455,
+    "electricalPhases": 1,
+    "lineCurrentAmps": 7.989545454545455,
     "transformerKva": 2.10924,
     "transformerCost": 0,
     "cableCost": 76.9,
+    "rackUnits": 1,
     "rackCost": 700,
     "containerCost": 0,
     "coolingCost": 0,
@@ -127,6 +131,7 @@
     "airFanPowerKw": 1.5,
     "minerCost": 1400,
     "importTaxCapex": 240,
+    "solarCapexInTotal": 0,
     "totalCapex": 2856.9,
     "monthlyOpex": 76.1037425,
     "monthlySolarMaintenance": 0,

@@ -8,17 +8,19 @@ import { useFarmStore } from "@/lib/store";
 import { formatHashRate, formatPower, formatUsd } from "@/lib/utils";
 import {
   RACK_COST_USD,
-  RACK_MINERS_CAPACITY,
   CONTAINER_BASE_COST_USD,
   CONTAINER_MINERS_CAPACITY,
+  calculateRackUnits,
 } from "@/lib/calculations";
-import type { InfrastructureType } from "@/types";
+import { SHELVING_BAY } from "@/lib/racking";
+import type { FarmConfig, InfrastructureType } from "@/types";
 
 function calcInfraPreview(
+  config: FarmConfig,
   totalMiners: number,
   type: InfrastructureType
 ): { rackCost: number; containerCost: number; rackUnits: number; containers: number } {
-  const rackUnits = Math.ceil(totalMiners / RACK_MINERS_CAPACITY);
+  const rackUnits = calculateRackUnits(config);
   const rackCost = rackUnits * RACK_COST_USD;
   if (type === "containers") {
     const containers = Math.ceil(totalMiners / CONTAINER_MINERS_CAPACITY);
@@ -31,7 +33,7 @@ export default function FarmBuilder() {
   const { config, updateMinerQuantity, removeMiner, updateInfrastructureType } = useFarmStore();
 
   const totalMiners = config.miners.reduce((sum, { quantity }) => sum + quantity, 0);
-  const infra = calcInfraPreview(totalMiners, config.infrastructureType);
+  const infra = calcInfraPreview(config, totalMiners, config.infrastructureType);
 
   if (config.miners.length === 0) {
     return (
@@ -117,7 +119,7 @@ export default function FarmBuilder() {
       <div className="mt-6 pt-6 border-t border-line">
         <div className="flex items-center gap-1 mb-3">
           <span className="text-sm font-medium text-fg-2">Infrastructure Setup</span>
-          <Tooltip content="Choose how miners are housed. Steel Racks are open-frame shelving. Containers are modified 20ft shipping containers with flooring, insulation, basic electrical, and transport included in the base price." />
+          <Tooltip content="Choose how miners are housed. Steel Racks are open bays of long-span shelving, counted from the size of each miner model. Containers are modified 20ft shipping containers with flooring, insulation, basic electrical, and transport included in the base price." />
         </div>
 
         <div className="grid grid-cols-2 gap-3">
@@ -145,12 +147,12 @@ export default function FarmBuilder() {
               </span>
             </div>
             <p className="text-xs text-muted leading-relaxed">
-              Open-frame steel racks. {RACK_MINERS_CAPACITY} miners per rack at{" "}
-              {formatUsd(RACK_COST_USD)} each.
+              Open steel shelving, {SHELVING_BAY.length} m bays at {formatUsd(RACK_COST_USD)} each.
+              A bay holds 50 of the common air-cooled chassis, more of a smaller one.
             </p>
             {totalMiners > 0 && (
               <div className="mt-1 text-xs font-mono tabular-nums">
-                <span className="text-faint">{infra.rackUnits} racks = </span>
+                <span className="text-faint">{infra.rackUnits} {infra.rackUnits === 1 ? "bay" : "bays"} = </span>
                 <span className={config.infrastructureType === "racks" ? "text-fg font-semibold" : "text-fg-2"}>
                   {formatUsd(infra.rackCost)}
                 </span>
@@ -197,7 +199,7 @@ export default function FarmBuilder() {
                   </span>
                 </div>
                 <div>
-                  <span className="text-faint">{infra.rackUnits} rack units = </span>
+                  <span className="text-faint">{infra.rackUnits} {infra.rackUnits === 1 ? "bay" : "bays"} of shelving = </span>
                   <span className={config.infrastructureType === "containers" ? "text-fg" : "text-fg-2"}>
                     {formatUsd(infra.rackCost)}
                   </span>

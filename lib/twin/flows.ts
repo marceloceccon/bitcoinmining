@@ -93,6 +93,6 @@ export function siteFlows(config: FarmConfig, report: FarmReport, hardware: Cool
     kva: report.metrics.transformerKva,
     transformerLoad: transformer ? report.metrics.transformerKva / (transformer.model.kva_rating * transformer.quantity) : null,
     ampsSinglePhase: amps,
-    ampsPerLine: transformer?.model.phase === 3 ? amps / 3 : null,
+    ampsPerLine: report.metrics.electricalPhases === 3 ? report.metrics.lineCurrentAmps : null,
   };
 }

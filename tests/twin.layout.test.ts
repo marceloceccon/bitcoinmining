@@ -7,8 +7,11 @@ import { computeFarmReport } from '@/lib/farmReport';
 import { FALLBACK_MARKET } from '@/lib/networkData';
 import { buildPresetConfig, getPreset, type PresetId } from '@/lib/presets';
 import { DRAW_CAP, apportion, dryCoolerFans, layoutSite, minerSlotPosition } from '@/lib/twin/layout';
-import { CONTAINER, CONTAINER_FLOOR } from '@/lib/twin/physical';
+import { ALLOWANCE, CONTAINER, CONTAINER_FLOOR, RACK_POST } from '@/lib/twin/physical';
 import { describeSite } from '@/lib/twin/describe';
+import { calculateRackUnits } from '@/lib/calculations';
+import { minerDimensions } from '@/lib/minerDimensions';
+import { bayFit } from '@/lib/racking';
 import type { Placed, SiteLayout } from '@/lib/twin/types';
 
 const HOT: LocationData = { ...DEFAULT_CLIMATE, city: 'Hot site', maxTempC: 45, avgHumidityPercent: 80 };
@@ -96,6 +99,45 @@ function expectMinersInside(layout: SiteLayout) {
   }
 }
 
+/** Every miner of a shelving bay stands between its end frames, under the top of the frame, clear of the others. */
+function expectMinersOnShelves(layout: SiteLayout) {
+  for (const unit of layout.housing) {
+    if (unit.kind !== 'rack') continue;
+    const f = footprint(unit);
+    const boxes: { x0: number; x1: number; y0: number; y1: number; z0: number; z1: number }[] = [];
+    for (const grid of unit.grids) {
+      expect(grid.overflow, grid.key).toBe(false);
+      // Miners stand across the bay: their length runs along x, their width along z.
+      for (const slot of [0, grid.count - 1]) {
+        const [x, y, z] = minerSlotPosition(grid, slot);
+        expect(x - grid.dims.length / 2, grid.key).toBeGreaterThanOrEqual(f.x0 - 1e-9);
+        expect(x + grid.dims.length / 2, grid.key).toBeLessThanOrEqual(f.x1 + 1e-9);
+        expect(z - grid.dims.width / 2, grid.key).toBeGreaterThanOrEqual(f.z0 + RACK_POST - 1e-9);
+        expect(z + grid.dims.width / 2, grid.key).toBeLessThanOrEqual(f.z1 - RACK_POST + 1e-9);
+        expect(y - grid.dims.height / 2, grid.key).toBeGreaterThanOrEqual(ALLOWANCE.shelfBase - 1e-9);
+        expect(y + grid.dims.height / 2, grid.key).toBeLessThanOrEqual(unit.size[1] + 1e-9);
+      }
+      const first = minerSlotPosition(grid, 0);
+      const last = minerSlotPosition(grid, grid.count - 1);
+      boxes.push({
+        x0: first[0] - grid.dims.length / 2,
+        x1: first[0] + grid.dims.length / 2,
+        y0: Math.min(first[1], last[1]) - grid.dims.height / 2,
+        y1: Math.max(first[1], last[1]) + grid.dims.height / 2,
+        z0: Math.min(first[2], last[2]) - grid.dims.width / 2,
+        z1: Math.max(first[2], last[2]) + grid.dims.width / 2,
+      });
+    }
+    for (let i = 0; i < boxes.length; i += 1) {
+      for (let j = i + 1; j < boxes.length; j += 1) {
+        const [a, b] = [boxes[i], boxes[j]];
+        const apart = a.y1 <= b.y0 + 1e-9 || b.y1 <= a.y0 + 1e-9 || a.z1 <= b.z0 + 1e-9 || b.z1 <= a.z0 + 1e-9;
+        expect(apart, `${unit.key}: ${unit.grids[i].key} overlaps ${unit.grids[j].key}`).toBe(true);
+      }
+    }
+  }
+}
+
 describe('layoutSite: presets', () => {
   it('is deterministic', () => {
     expect(preset('small-farm')).toEqual(preset('small-farm'));
@@ -123,8 +165,8 @@ describe('layoutSite: presets', () => {
     expect(layout.solar).toBeNull();
     expect(layout.flows).toMatchObject({ ambientC: 35, airDeltaT: 15, exhaustC: 50 });
     expect(layout.flows.ampsPerLine).toBeCloseTo(layout.flows.ampsSinglePhase / 3);
-    expect(ids(layout)).toEqual(['three-phase-current']);
-    expect(layout.totals).toMatchObject({ miners: 100, minersDrawn: 100, housingUnits: 1, racks: 2, fans: 2, transformers: 1 });
+    expect(ids(layout)).toEqual([]);
+    expect(layout.totals).toMatchObject({ miners: 100, minersDrawn: 100, housingUnits: 1, racks: 3, fans: 2, transformers: 1 });
   });
 
   it('draws the Industrial farm: two full hydro containers piped to four dry coolers, two 2500 kVA', () => {
@@ -145,22 +187,25 @@ describe('layoutSite: presets', () => {
     const returns = layout.runs.filter((run) => run.kind === 'return');
     expect(returns.map((run) => run.key)).toEqual(expect.arrayContaining(['return-container-0', 'return-container-1', 'return-manifold']));
     expect(layout.runs.filter((run) => run.kind === 'supply')).toHaveLength(returns.length);
-    expect(ids(layout)).toEqual(['three-phase-current']);
+    expect(ids(layout)).toEqual([]);
   });
 
-  it('draws the Garage: one 50-slot bay in a room outline, a fan on the exhaust wall, a single-phase pad-mount', () => {
+  it('draws the Garage: one shelving bay in a room outline, a fan on the exhaust wall, a single-phase pad-mount', () => {
     const layout = preset('garage');
     expectSound(layout);
+    expectMinersOnShelves(layout);
     expect(layout.housing).toHaveLength(1);
-    expect(layout.housing[0]).toMatchObject({ kind: 'rack', miners: 10, engineCapacity: 50, physicalCapacity: 50, overflow: 0, aisle: null });
-    expect(layout.housing[0].grids[0]).toMatchObject({ count: 10, levels: 5 });
+    // Ten S21 XP: nine fill the lowest shelf and the tenth starts the next
+    expect(layout.housing[0]).toMatchObject({ kind: 'rack', miners: 10, engineCapacity: 45, physicalCapacity: 45, overflow: 0, aisle: null });
+    expect(layout.housing[0].size).toEqual([2.5, 2, 0.6]);
+    expect(layout.housing[0].grids.map((grid) => ({ count: grid.count, levels: grid.levels }))).toEqual([{ count: 9, levels: 1 }, { count: 1, levels: 1 }]);
     expect(layout.building).not.toBeNull();
     expect(layout.exhaustWall).not.toBeNull();
     expect(layout.fans).toHaveLength(1);
     expect(layout.fans[0]).toMatchObject({ housingKey: null, fits: true });
     expect(layout.transformers[0]).toMatchObject({ kva: 50, phase: 1, mount: 'pad' });
     expect(layout.flows.ampsPerLine).toBeNull();
-    expect(ids(layout)).toEqual(['fan-oversize', 'rack-42u']);
+    expect(ids(layout)).toEqual(['fan-oversize']);
   });
 
   it('draws the Home miner: one unit on a bay, a service panel and no transformer', () => {
@@ -171,7 +216,7 @@ describe('layoutSite: presets', () => {
     expect(layout.switchboard?.key).toBe('service-panel');
     expect(layout.runs.map((run) => run.key)).toContain('service-drop');
     expect(layout.flows.transformerLoad).toBeNull();
-    expect(ids(layout)).toEqual(['fan-oversize', 'rack-42u']);
+    expect(ids(layout)).toEqual(['fan-oversize']);
     expect(layout.findings[0].title).toMatch(/160× the air needed/);
   });
 
@@ -232,12 +277,83 @@ describe('layoutSite: what does not fit is drawn and flagged', () => {
     const immersion = lay(farm([['s23-imm', 20]], 'containers'));
     expect(ids(immersion)).toEqual(expect.arrayContaining(['immersion-tanks', 'dimensions-borrowed']));
     const solar = lay(farm([['s21-xp', 100]], 'containers', null, { solar: { ...defaultConfig.solar, coveragePercent: 50 } }));
-    expect(solar.solar).toMatchObject({ panels: 957, perRow: 76, rows: 13 });
-    expect(solar.solar!.areaM2).toBeCloseTo(3827.25, 1);
-    expect(solar.solar!.rowPitch * solar.solar!.colPitch * 957).toBeCloseTo(3827.25, 1);
+    // 382.725 kW × 50% ÷ 20% capacity factor = 956.8 kW of panels: 2,393 modules on 9,568 m²
+    expect(solar.solar).toMatchObject({ panels: 2393, perRow: 120, rows: 20 });
+    expect(solar.solar!.areaM2).toBeCloseTo(9568.125, 1);
+    expect(solar.solar!.rowPitch * solar.solar!.colPitch * 2393).toBeCloseTo(9568.125, 1);
     // Behind the pad, clear of it.
     expect(solar.solar!.center[2] + solar.solar!.size[2] / 2).toBeLessThan(solar.bounds.min[2]);
     expect(solar.findings.find((f) => f.id === 'solar-area')?.title).toMatch(/× the size of the farm itself$/);
+  });
+});
+
+describe('layoutSite: the bays drawn are the bays priced', () => {
+  const sizes = [...new Map(MINERS.map((m) => {
+    const { width, height, length } = minerDimensions(m);
+    return [`${length}x${width}x${height}`, m.id] as const;
+  })).values()];
+
+  it('covers every distinct miner size in the catalog', () => {
+    expect(sizes.length).toBeGreaterThanOrEqual(38);
+  });
+
+  it('draws one bay per rack unit of the engine for each size, with every miner on a shelf', () => {
+    for (const id of sizes) {
+      const { capacity } = bayFit(minerDimensions(MINERS.find((m) => m.id === id)!));
+      for (const quantity of [1, capacity, capacity + 1, Math.min(3 * capacity + 7, 400)]) {
+        const config = farm([[id, quantity]], 'racks');
+        const report = computeFarmReport(config, FALLBACK_MARKET);
+        const layout = layoutSite(config, report);
+        const label = `${id} × ${quantity}`;
+        expect(layout.housing, label).toHaveLength(report.metrics.rackUnits);
+        expect(layout.totals.racks, label).toBe(calculateRackUnits(config));
+        expect(layout.housing.reduce((sum, unit) => sum + unit.miners, 0), label).toBe(quantity);
+        expect(layout.housing.every((unit) => unit.overflow === 0 && unit.physicalCapacity >= 1), label).toBe(true);
+        expect(layout.totals.minersDrawn, label).toBe(quantity);
+        expectMinersOnShelves(layout);
+        expect(ids(layout), label).not.toContain('container-capacity');
+      }
+    }
+  });
+
+  it('does the same for farms that mix sizes', () => {
+    const mixes: [string, number][][] = [
+      [['avalon-q', 1], ['s9', 1], ['bitaxe-gamma', 1]],
+      [['s21', 40], ['s9', 10]],
+      [['s21', 41], ['s9', 1]],
+      [['s21-xp', 100], ['s21-xp-hyd', 100]],
+      [['s21', 7], ['s23-imm', 3], ['m73', 9], ['bitaxe-gt', 20]],
+      [['s9', 300], ['avalon-q', 2], ['s23-hyd-3u', 40], ['m70s', 80]],
+    ];
+    for (const mix of mixes) {
+      const config = farm(mix, 'racks');
+      const report = computeFarmReport(config, FALLBACK_MARKET);
+      const layout = layoutSite(config, report);
+      const label = JSON.stringify(mix);
+      expectSound(layout);
+      expectMinersOnShelves(layout);
+      expect(layout.housing, label).toHaveLength(report.metrics.rackUnits);
+      expect(layout.housing.reduce((sum, unit) => sum + unit.miners, 0), label).toBe(mix.reduce((sum, [, count]) => sum + count, 0));
+      expect(layout.housing.every((unit) => unit.overflow === 0), label).toBe(true);
+      expect(layout.housing.reduce((sum, unit) => sum + unit.powerKw, 0), label).toBeCloseTo(layout.flows.powerKw, 6);
+    }
+  });
+
+  it('counts the same shelving inside containers', () => {
+    const config = farm([['s21-xp', 100]], 'containers');
+    const layout = lay(config);
+    expect(layout.housing).toHaveLength(1);
+    expect(layout.totals.racks).toBe(calculateRackUnits(config));
+    expect(layout.totals.racks).toBe(3);
+  });
+
+  it('counts the bays it does not draw', () => {
+    const config = farm([['s23-imm', 20_000]], 'racks');
+    const layout = lay(config);
+    expect(layout.totals.housingUnits).toBe(Math.ceil(20_000 / 36));
+    expect(layout.totals.housingUnits).toBe(calculateRackUnits(config));
+    expect(layout.housing).toHaveLength(DRAW_CAP.housing);
+    expect(ids(layout)).toContain('draw-cap');
   });
 });
 
@@ -258,7 +374,9 @@ describe('layoutSite: mixes, racks and scale', () => {
   it('lines rack bays up in alternating hot and cold aisles inside the room outline', () => {
     const layout = lay(farm([['s21-xp', 500]], 'racks'));
     expectSound(layout);
-    expect(layout.housing).toHaveLength(10);
+    expectMinersOnShelves(layout);
+    // 45 S21 XP to a bay
+    expect(layout.housing).toHaveLength(12);
     expect(new Set(layout.housing.map((unit) => unit.exhaust[0]))).toEqual(new Set([1, -1]));
     const room = layout.building!;
     for (const unit of layout.housing) {
@@ -291,7 +409,7 @@ describe('layoutSite: mixes, racks and scale', () => {
     const layout = lay(farm([['s21-xp', 10_000]], 'containers'));
     expectSound(layout);
     expect(layout.housing).toHaveLength(40);
-    expect(layout.totals).toMatchObject({ miners: 10_000, minersDrawn: 10_000, housingUnits: 40, housingDrawn: 40, racks: 200 });
+    expect(layout.totals).toMatchObject({ miners: 10_000, minersDrawn: 10_000, housingUnits: 40, housingDrawn: 40, racks: 223 });
     expect(layout.fans.every((fan) => fan.fits)).toBe(true);
     expect(layout.fans).toHaveLength(layout.totals.fans);
     expect(layout.transformers.length).toBeGreaterThan(6);
@@ -342,7 +460,10 @@ describe('describeSite', () => {
     expect(text).toMatch(/^Farm in 3D, to scale: 100 × Antminer S21 XP in 1 × 20 ft container, drawing/);
     expect(text).toContain('a 500 kVA three-phase pad-mount transformer');
     expect(text).toContain('2 exhaust fans moving 76,164 m³/h');
-    expect(text).toContain('1 note from the to-scale model');
+    expect(text).not.toContain('from the to-scale model');
+    const solar = { ...config, solar: { ...config.solar, coveragePercent: 30 } };
+    const solarReport = computeFarmReport(solar, FALLBACK_MARKET);
+    expect(describeSite(solar, solarReport, layoutSite(solar, solarReport))).toContain('1 note from the to-scale model');
   });
 
   it('describes an empty pad and a farm without a transformer', () => {

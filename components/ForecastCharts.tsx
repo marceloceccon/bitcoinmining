@@ -14,6 +14,7 @@ import Card from "./ui/Card";
 import Button from "./ui/Button";
 import Slider from "./ui/Slider";
 import HelpTooltip from "./ui/Tooltip";
+import { calculateSolarCapex, calculateSolarCapexInTotal } from "@/lib/calculations";
 import { useFarmStore } from "@/lib/store";
 import { scenarioBtcPrice } from "@/lib/forecasting";
 import { defaultNetworkGrowthPercent, toMarketSnapshot } from "@/lib/networkData";
@@ -446,7 +447,13 @@ export default function ForecastCharts() {
         </div>
       </Card>
 
-      {forecast && <BreakEvenHero forecast={forecast} startPrice={startPrice} months={params.months} discountRate={params.discountRatePercent} />}
+      {forecast && <BreakEvenHero
+          forecast={forecast}
+          startPrice={startPrice}
+          months={params.months}
+          discountRate={params.discountRatePercent}
+          excludedSolarCapex={calculateSolarCapex(config) - calculateSolarCapexInTotal(config)}
+        />}
 
       {/* Cash flow — draws on first view; scenario changes cross-fade */}
       {chartData && (
