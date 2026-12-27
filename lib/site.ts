@@ -57,10 +57,11 @@ export function pageMetadata({
 
 /** Last real content change per page (ISO date). Feeds the sitemap's lastmod and schema dateModified. */
 export const PAGE_UPDATED = {
-  "/": "2026-10-15",
+  "/": "2026-12-26",
   "/methodology": "2026-10-15",
   "/mcp": "2026-10-15",
   "/api-docs": "2026-10-15",
+  "/farm": "2026-12-26",
 } as const;
 
 /** BreadcrumbList JSON-LD for a page one level below the homepage. */

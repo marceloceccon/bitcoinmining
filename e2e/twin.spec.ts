@@ -1,0 +1,306 @@
+import AxeBuilder from '@axe-core/playwright';
+import { expect, test, type Page } from '@playwright/test';
+
+// The 3D twin: the homepage hero and the full-screen /farm route. WebGL runs on
+// the software renderer here, so these pass the same on a machine without a GPU.
+const SOFTWARE_GL = ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'];
+test.use({ launchOptions: { args: SOFTWARE_GL } });
+
+/** Third-party noise that says nothing about our app (same list as smoke.spec.ts). */
+const IGNORED_ERRORS = [/\/_vercel\/insights/, /cloudflareinsights\.com/, /tile\.openstreetmap\.org/];
+
+function collectErrors(page: Page): string[] {
+  const errors: string[] = [];
+  page.on('console', (msg) => {
+    if (msg.type() !== 'error') return;
+    const text = `${msg.text()} ${msg.location().url}`;
+    if (!IGNORED_ERRORS.some((re) => re.test(text))) errors.push(text);
+  });
+  page.on('pageerror', (err) => errors.push(err.message));
+  return errors;
+}
+
+/** A browser that cannot create a WebGL context at all. */
+async function withoutWebgl(page: Page) {
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext as (this: HTMLCanvasElement, ...args: unknown[]) => unknown;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, ...args: unknown[]) {
+      const type = String(args[0]);
+      return type.includes('webgl') ? null : original.apply(this, args);
+    } as typeof HTMLCanvasElement.prototype.getContext;
+  });
+}
+
+/**
+ * Makes the software renderer report itself as a graphics card, so the paths
+ * reserved for real hardware run here too: the hero's own upgrade to 3D, moving
+ * frames, shadows and the orbit. It proves they work, not how fast they are.
+ */
+async function asGraphicsCard(page: Page) {
+  await page.addInitScript(() => {
+    const original = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (this: WebGL2RenderingContext, name: number) {
+      // UNMASKED_RENDERER_WEBGL and RENDERER
+      return name === 0x9246 || name === 0x1f01 ? 'ANGLE (NVIDIA, NVIDIA GeForce RTX 3060, OpenGL 4.6)' : original.call(this, name);
+    } as typeof WebGL2RenderingContext.prototype.getParameter;
+  });
+}
+
+/** Adds up the page's layout shifts from the first paint on (read with `window.__shift`). */
+async function watchLayoutShift(page: Page) {
+  await page.addInitScript(() => {
+    const state = window as unknown as { __shift: number };
+    state.__shift = 0;
+    new PerformanceObserver((list) => {
+      for (const entry of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[]) if (!entry.hadRecentInput) state.__shift += entry.value;
+    }).observe({ type: 'layout-shift', buffered: true });
+  });
+}
+
+test.beforeEach(async ({ page }) => {
+  const octet = () => Math.floor(Math.random() * 256);
+  await page.setExtraHTTPHeaders({ 'x-real-ip': `10.${octet()}.${octet()}.${octet()}` });
+});
+
+const readout = (page: Page) => page.getByRole('region', { name: 'Engineering readout' });
+
+test('homepage without WebGL keeps the schematic and still shows the to-scale check', async ({ page }) => {
+  const errors = collectErrors(page);
+  await withoutWebgl(page);
+  await page.goto('/');
+  await expect(page.getByRole('img', { name: /^Farm schematic/ })).toBeVisible();
+  const check = page.getByRole('button', { name: /To-scale check: 1 note/ });
+  await expect(check).toBeVisible();
+  await check.click();
+  await expect(page.getByText('580 A per line on three phases')).toBeVisible();
+  await expect(page.getByTestId('hero-twin')).toHaveCount(0);
+  await expect(page.locator('canvas')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('homepage offers the way into the full-screen farm as a button under the picture', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  // On a phone the header's links are not shown, so this is the only way in: it has to be seen without hunting
+  const open = page.getByRole('link', { name: 'Open the farm in 3D' });
+  await expect(open).toBeVisible();
+  await expect(open).toBeInViewport();
+  const box = (await open.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(32);
+  await open.click();
+  await expect(page).toHaveURL(/\/farm$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Your farm in 3D, to scale' })).toBeVisible({ timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
+test('homepage hero draws the farm in 3D on request, and switches back', async ({ page, isMobile }) => {
+  const errors = collectErrors(page);
+  await page.goto('/?view=3d');
+  const twin = page.getByTestId('hero-twin');
+  await expect(twin).toHaveAttribute('role', 'img', { timeout: 30_000 });
+  await expect(twin).toHaveAttribute('aria-label', /^Farm in 3D, to scale: 100 × Antminer S21 XP in 1 × 20 ft container/);
+  await expect(twin.locator('canvas')).toHaveCount(1);
+  // The hero takes no pointer input: the page scrolls over it as before.
+  await expect(twin.locator('canvas')).toHaveCSS('pointer-events', 'none');
+  if (!isMobile) {
+    await page.getByRole('group', { name: 'Farm view' }).getByRole('button', { name: 'Schematic' }).click();
+    await expect(twin).toHaveCount(0);
+    await expect(page.getByRole('img', { name: /^Farm schematic/ })).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('/farm draws the farm and fetches nothing but the market snapshot', async ({ page }) => {
+  const errors = collectErrors(page);
+  const api: string[] = [];
+  const external: string[] = [];
+  page.on('request', (request) => {
+    const url = new URL(request.url());
+    if (url.hostname === 'localhost' && url.pathname.startsWith('/api/')) api.push(`${request.method()} ${url.pathname}`);
+    if (url.hostname !== 'localhost' && !['data:', 'blob:'].includes(url.protocol) && !IGNORED_ERRORS.some((re) => re.test(request.url()))) external.push(request.url());
+  });
+  await page.goto('/farm');
+  await expect(page.getByRole('heading', { level: 1, name: 'Your farm in 3D, to scale' })).toBeVisible();
+  const scene = page.getByTestId('farm-canvas');
+  await expect(scene.locator('canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(scene).toHaveAttribute('aria-label', /^Farm in 3D, to scale: 100 × Antminer S21 XP/);
+  await expect(readout(page)).toContainText('382.73 kW');
+  await expect(readout(page)).toContainText('580 A per line');
+  await expect(readout(page)).toContainText('To-scale check: 1 note');
+  await page.waitForLoadState('networkidle');
+  expect([...new Set(api)]).toEqual(['GET /api/network']);
+  // Fonts, textures and sky are all generated in the page: the scene loads nothing from elsewhere.
+  expect(external).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('/farm edits the same farm as the calculator, and the model flags what does not fit', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/farm');
+  await expect(readout(page)).toContainText('1 container');
+  await page.getByLabel('Quantity of Antminer S21 XP').fill('250');
+  await expect(readout(page)).toContainText('To-scale check: 1 warning, 1 note');
+  const finding = readout(page).getByRole('button', { name: /10 miners do not fit their containers/ });
+  await finding.click();
+  await expect(finding).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('group', { name: 'Housing' }).getByRole('button', { name: 'Racks' }).click();
+  await expect(readout(page)).toContainText('rack bays');
+  // The calculator shows the farm that was edited here.
+  await page.getByRole('link', { name: 'Calculator', exact: true }).first().click();
+  // Leaving the 3D page while other workers also render WebGL in software can take longer than the default wait
+  await expect(page.getByRole('region', { name: 'Farm summary' })).toContainText('67.50 PH/s', { timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
+test('/farm clocks: a linked hour, the thermal legend and the forecast through the halving', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/farm?t=12');
+  await expect(page.getByTestId('sun-readout')).toContainText('12:00 solar');
+  await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Thermal' }).click();
+  await expect(page.getByText('Design-day temperatures')).toBeVisible();
+  await expect(page.getByText(/Intake 35\.0 °C · Exhaust 50\.0 °C/)).toBeVisible();
+  const forecast = page.getByRole('slider', { name: 'Forecast' });
+  await expect(page.getByTestId('forecast-readout')).toHaveText('Today');
+  await forecast.focus();
+  await forecast.press('ArrowRight');
+  await expect(page.getByTestId('forecast-readout')).toHaveText(/^[A-Z][a-z]{2} \d{4}/);
+  await expect(page.getByTestId('forecast-detail')).toContainText('Subsidy 3.125 BTC');
+  await forecast.press('End');
+  await expect(page.getByTestId('forecast-detail')).toContainText('Subsidy 1.563 BTC');
+  await page.getByRole('button', { name: 'Today', exact: true }).click();
+  await expect(page.getByTestId('forecast-readout')).toHaveText('Today');
+  expect(errors).toEqual([]);
+});
+
+test('/farm opens on the hour, view and camera position its link names', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/farm?t=12&view=thermal&cam=inside');
+  await expect(page.getByTestId('sun-readout')).toContainText('12:00 solar');
+  await expect(page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Thermal' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByText('Design-day temperatures')).toBeVisible();
+  // Inside the container the camera looks away from the grid pole, so its label is off screen;
+  // from the overview it is in the picture. A label is shown only while its point is in view.
+  await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+  const grid = page.locator('[data-label="grid"]');
+  await expect(page.locator('[data-label="housing"]')).toBeVisible({ timeout: 30_000 });
+  await expect(grid).toBeHidden();
+  await page.getByRole('group', { name: 'Camera position' }).getByRole('button', { name: 'Overview' }).click();
+  await expect(grid).toBeVisible({ timeout: 15_000 });
+  expect(errors).toEqual([]);
+});
+
+test('/farm without WebGL falls back to the schematic and keeps the checks', async ({ page }) => {
+  const errors = collectErrors(page);
+  await withoutWebgl(page);
+  await page.goto('/farm');
+  await expect(page.getByTestId('farm-fallback')).toBeVisible();
+  await expect(page.getByTestId('farm-fallback')).toContainText('could not start WebGL');
+  await expect(readout(page)).toContainText('580 A per line on three phases');
+  await expect(page.locator('canvas')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test.describe('with a graphics card', () => {
+  test('homepage hero becomes 3D by itself on a wide screen and moves nothing on the page', async ({ page, isMobile }) => {
+    const errors = collectErrors(page);
+    await asGraphicsCard(page);
+    await watchLayoutShift(page);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    const twin = page.getByTestId('hero-twin');
+    if (isMobile) {
+      // Small screens keep the schematic unless 3D is asked for
+      await page.waitForTimeout(4000);
+      await expect(twin).toHaveCount(0);
+      await expect(page.getByRole('img', { name: /^Farm schematic/ })).toBeVisible();
+    } else {
+      await expect(twin).toHaveAttribute('role', 'img', { timeout: 30_000 });
+      await expect(page.getByText('Live farm · to scale')).toBeVisible();
+      // The schematic under it leaves the page once the 3D view has faded in
+      await expect(page.getByRole('img', { name: /^Farm schematic/ })).toHaveCount(0);
+      const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
+      const serious = results.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical');
+      expect(serious.map((v) => `${v.id}: ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`)).toEqual([]);
+    }
+    expect(await page.evaluate(() => (window as unknown as { __shift: number }).__shift)).toBeLessThan(0.02);
+    expect(errors).toEqual([]);
+  });
+
+  test('/farm keeps moving: the orbit turns the camera until it is switched off', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'small screens get the held frame');
+    const errors = collectErrors(page);
+    await asGraphicsCard(page);
+    await page.goto('/farm?t=15.5');
+    const canvas = page.getByTestId('farm-canvas').locator('canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    const orbit = page.getByRole('button', { name: 'Orbit' });
+    await expect(orbit).toBeEnabled();
+    await expect(orbit).toHaveAttribute('aria-pressed', 'true');
+    // Fans and particles move in any case, so the picture proves nothing about the camera.
+    // A label sits on a fixed point of the site: it moves on screen only when the camera does.
+    const label = page.locator('[data-label="grid"]');
+    await expect(label).toBeVisible({ timeout: 30_000 });
+    const left = async () => (await label.boundingBox())!.x;
+    const drift = async (ms: number) => {
+      const from = await left();
+      await page.waitForTimeout(ms);
+      return Math.abs((await left()) - from);
+    };
+    // Software frames are slow, so the turn per second is small here: ask only that it keeps turning
+    await expect.poll(() => drift(1200), { message: 'orbit on', timeout: 20_000 }).toBeGreaterThan(0.3);
+    await orbit.click();
+    await expect(orbit).toHaveAttribute('aria-pressed', 'false');
+    // The camera eases to rest, then stays exactly where it is
+    await expect.poll(() => drift(1200), { message: 'orbit off', timeout: 20_000 }).toBe(0);
+    // Shadows are switched with the view: both ways must rebuild the scene without an error
+    const views = page.getByRole('group', { name: 'View' });
+    await views.getByRole('button', { name: 'Thermal' }).click();
+    await expect(page.getByText('Design-day temperatures')).toBeVisible();
+    await views.getByRole('button', { name: 'Site', exact: true }).click();
+    await page.waitForTimeout(800);
+    expect(errors).toEqual([]);
+  });
+});
+
+test.describe('reduced motion', () => {
+  test.use({ contextOptions: { reducedMotion: 'reduce' } });
+
+  test('/farm draws one still frame and turns the orbit off', async ({ page }) => {
+    const errors = collectErrors(page);
+    await page.goto('/farm');
+    await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Orbit' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Play a day' })).toHaveAttribute('aria-pressed', 'false');
+    expect(errors).toEqual([]);
+  });
+
+  test('/farm redraws the held frame for a camera position, a drag and a view', async ({ page, isMobile }) => {
+    const errors = collectErrors(page);
+    await page.goto('/farm?t=12');
+    const canvas = page.getByTestId('farm-canvas').locator('canvas');
+    await expect(canvas).toBeVisible({ timeout: 30_000 });
+    await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 30_000 });
+    await page.waitForTimeout(1500);
+    let last = await canvas.screenshot();
+    const changed = async () => {
+      await page.waitForTimeout(1200);
+      const next = await canvas.screenshot();
+      const moved = !next.equals(last);
+      last = next;
+      return moved;
+    };
+    await page.getByRole('group', { name: 'Camera position' }).getByRole('button', { name: 'Plan' }).click();
+    expect(await changed(), 'camera position').toBe(true);
+    if (!isMobile) {
+      const box = (await canvas.boundingBox())!;
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height * 0.45);
+      await page.mouse.down();
+      await page.mouse.move(box.x + box.width / 2 + 140, box.y + box.height * 0.4, { steps: 8 });
+      await page.mouse.up();
+      expect(await changed(), 'drag').toBe(true);
+    }
+    await page.getByRole('group', { name: 'View' }).getByRole('button', { name: 'Thermal' }).click();
+    expect(await changed(), 'view').toBe(true);
+    expect(errors).toEqual([]);
+  });
+});

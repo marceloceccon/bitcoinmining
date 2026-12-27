@@ -1,11 +1,12 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link2 } from "lucide-react";
 import Button from "./ui/Button";
 import { useFarmStore } from "@/lib/store";
 import { useForecastStore } from "@/lib/forecastStore";
-import { decodeShare, encodeShare } from "@/lib/share";
+import { encodeShare } from "@/lib/share";
+import { useRestoreFarm } from "@/lib/useRestoreFarm";
 
 /**
  * Restores the farm after mount (so the server and first client render agree):
@@ -16,24 +17,7 @@ export default function FarmPersistence() {
   const [status, setStatus] = useState<"idle" | "copied" | "manual">("idle");
   const [manualUrl, setManualUrl] = useState("");
 
-  useEffect(() => {
-    const url = new URL(window.location.href);
-    const shared = url.searchParams.get("s");
-    (async () => {
-      const state = shared ? await decodeShare(shared) : null;
-      if (state) {
-        useFarmStore.getState().loadConfig(state.config);
-        if (state.params) useForecastStore.getState().load(state.params, state.growthOverride ?? null);
-        url.searchParams.delete("s");
-        window.history.replaceState(null, "", url);
-      } else {
-        await useFarmStore.persist.rehydrate();
-        await useForecastStore.persist.rehydrate();
-      }
-    })().catch(() => {
-      // A broken saved state or blocked storage: keep the default farm.
-    });
-  }, []);
+  useRestoreFarm();
 
   async function copyLink() {
     const { config } = useFarmStore.getState();

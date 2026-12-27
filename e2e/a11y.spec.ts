@@ -12,6 +12,7 @@ const PAGES = [
   { name: 'Projections', path: '/?tab=forecast' },
   { name: 'Methodology', path: '/methodology' },
   { name: 'MCP', path: '/mcp' },
+  { name: 'Farm in 3D', path: '/farm' },
 ];
 
 for (const { name, path } of PAGES) {

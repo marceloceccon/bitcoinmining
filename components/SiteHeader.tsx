@@ -4,6 +4,7 @@ import ThemeToggle from "@/components/ui/ThemeToggle";
 
 const NAV = [
   { href: "/#calculator", label: "Calculator" },
+  { href: "/farm", label: "3D farm" },
   { href: "/methodology", label: "Methodology" },
   { href: "/api-docs", label: "API" },
   { href: "/mcp", label: "AI agents" },

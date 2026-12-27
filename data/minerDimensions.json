@@ -1,0 +1,1016 @@
+[
+  {
+    "id": "s23-hyd",
+    "length_mm": 410,
+    "width_mm": 170,
+    "height_mm": 209,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/09245db8-eba8-43e9-871a-098ad420ff22/2025/10/21/16/S23%20Hyd.%20Product%20Manual_v1.0.7.pdf",
+    "document": "S23 Hyd. Product Manual_v1.0.7 (2025-10-21)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s23-hyd-3u",
+    "length_mm": 900,
+    "width_mm": 482.6,
+    "height_mm": 130,
+    "basis": "spec",
+    "coolant_lpm": [
+      16.0,
+      20.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/e6858e5c-d63a-4be0-9268-fa0c2ada4612/2026/07/15/11/U3S23H%20Product%20Manual_v1.0.3.pdf",
+    "document": "U3S23H Product Manual_v1.0.3 (2026-07-15)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s23e-hyd-2u",
+    "length_mm": 600,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "spec",
+    "coolant_lpm": [
+      16.0,
+      20.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/e884dae4-0580-4384-9602-bea89b74b3c4/2026/09/23/15/S23e%20U2H%20Product%20Manual_v1.1.7.pdf",
+    "document": "S23e U2H Product Manual_v1.1.7 (2026-09-23)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-xp-plus-hyd",
+    "length_mm": 430,
+    "width_mm": 176,
+    "height_mm": 208,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/74f82c13-c097-4b86-974b-0a623804ea2e/2026/01/16/17/S21%20XP%2B%20Hyd.%20Product%20Manual.pdf",
+    "document": "S21 XP+ Hyd. Product Manual (2026-01-16)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s23",
+    "length_mm": 450,
+    "width_mm": 219,
+    "height_mm": 293,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/9a4393c0-e14e-402a-a2a4-d4d7863d1beb/2026/04/24/16/S23%20Product%20Manual%20V6.0.6.pdf",
+    "document": "S23 Product Manual V6.0.6 (2026-04-24)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-xp-hyd",
+    "length_mm": 339,
+    "width_mm": 173,
+    "height_mm": 207,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/4d65aa27-2b36-40b9-9739-75d979cac562/2025/03/20/18/S21%20XP%20Hyd.%20Product%20Manual_v1.2.5.pdf",
+    "document": "S21 XP Hyd. Product Manual_v1.2.5 (2025-03-20)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21j-xp-hyd",
+    "length_mm": 430,
+    "width_mm": 176,
+    "height_mm": 208,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/1756921f-adb3-49c1-a2ff-074ea070bac6/2026/01/16/17/S21j%20XP%20Hyd.%20Product%20Manual.pdf",
+    "document": "S21j XP Hyd. Product Manual (2026-01-16)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s23-imm",
+    "length_mm": 293,
+    "width_mm": 236,
+    "height_mm": 364,
+    "basis": "estimate",
+    "borrowed_from": "s21-xp-imm",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/14d9af9a-6c39-40b6-8875-69557946f226/2024/12/31/10/S21%20XP%20Imm.%20Product%20Manual.pdf",
+    "document": "S21 XP Imm. Product Manual (2025-07-10)",
+    "as_of": "2026-12-26",
+    "notes": "No manual published for this model when checked; uses the S21 XP Imm. chassis."
+  },
+  {
+    "id": "sealminer-a3-pro-air",
+    "length_mm": 365,
+    "width_mm": 197,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P250619000003",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "sealminer-a3-pro-hyd",
+    "length_mm": 665,
+    "width_mm": 482,
+    "height_mm": 86,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P260225000004",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a16xp",
+    "length_mm": 366,
+    "width_mm": 213,
+    "height_mm": 300,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a16xp-300t",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21e-xp-hyd",
+    "length_mm": 339,
+    "width_mm": 173,
+    "height_mm": 207,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/0a91deea-2f1e-4c70-b95a-c4056ccc758a/2025/03/20/18/S21e%20XP%20Hyd.%20Product%20Manual-v1.1.pdf",
+    "document": "S21e XP Hyd. Product Manual-v1.1 (2025-03-20)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-xp",
+    "length_mm": 450,
+    "width_mm": 219,
+    "height_mm": 293,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/a7d76ec1-3e62-4123-b51f-fea8f3232ee0/2026/05/11/16/S21%20XP%20Product%20Manual%20V1.1.5.pdf",
+    "document": "S21 XP Product Manual V1.1.5 (2026-05-11)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-xp-imm",
+    "length_mm": 293,
+    "width_mm": 236,
+    "height_mm": 364,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/14d9af9a-6c39-40b6-8875-69557946f226/2024/12/31/10/S21%20XP%20Imm.%20Product%20Manual.pdf",
+    "document": "S21 XP Imm. Product Manual (2025-07-10)",
+    "as_of": "2026-12-26",
+    "notes": "Printed as 364*236*293 with a footnote on the first figure; stored with the long side as the height, as the S21 Imm. manual prints it (293*236*364)."
+  },
+  {
+    "id": "m70s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM70S_1775811411924.pdf",
+    "document": "WhatsMiner M70S specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "sealminer-a3-hydro",
+    "length_mm": 665,
+    "width_mm": 482,
+    "height_mm": 86,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P260225000003",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a16",
+    "length_mm": 366,
+    "width_mm": 213,
+    "height_mm": 300,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a16-282t",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m73",
+    "length_mm": 663,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "spec",
+    "coolant_lpm": [
+      10.0,
+      10.0
+    ],
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM73_1775811562514.pdf",
+    "document": "WhatsMiner M73 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "Printed as \"Size with Handle\"; rated coolant flow is given as a minimum (10 L/min or more)."
+  },
+  {
+    "id": "sealminer-a2-pro-air",
+    "length_mm": 365,
+    "width_mm": 197,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P260105000001",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "sealminer-a2-pro-hyd",
+    "length_mm": 665,
+    "width_mm": 482,
+    "height_mm": 86,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P251110000002",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-pro",
+    "length_mm": 450,
+    "width_mm": 219,
+    "height_mm": 293,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/af6c22fe-99cf-4317-af84-5870745c1e2f/2025/10/22/11/S21%20Pro%20Product%20Manual%20V3.0.8.pdf",
+    "document": "S21 Pro Product Manual V3.0.8 (2025-10-22)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-plus-hyd",
+    "length_mm": 339,
+    "width_mm": 173,
+    "height_mm": 207,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/95011636-254a-4f9f-a816-86a04a941d86/2025/03/13/15/S21%2B%20Hyd.%20Product%20Manual_V1.1.1.pdf",
+    "document": "S21+ Hyd. Product Manual_V1.1.1 (2025-03-13)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m60s-plus-plus",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM60S%2B%2B_1760948259244.pdf",
+    "document": "WhatsMiner M60S++ specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m63s-plus-plus",
+    "length_mm": 663,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "family",
+    "borrowed_from": "Whatsminer M63",
+    "coolant_lpm": [
+      10.0,
+      10.0
+    ],
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM63_1766127870170.pdf",
+    "document": "WhatsMiner M63 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No sheet for the M63S++ itself; the M63 sheet is the series reference."
+  },
+  {
+    "id": "m66s-plus-plus",
+    "length_mm": 401,
+    "width_mm": 147,
+    "height_mm": 267.5,
+    "basis": "family",
+    "borrowed_from": "Whatsminer M66S",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM66S_1760947624158.pdf",
+    "document": "WhatsMiner M66S specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No sheet for the M66S++ itself; the M66S sheet is the series reference."
+  },
+  {
+    "id": "s21-hyd",
+    "length_mm": 339,
+    "width_mm": 173,
+    "height_mm": 207,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/b27218d7-1eec-4907-83c7-28e9f8437890/2025/03/20/16/S21%20Hyd.%20User%20Guide-V4.0.14.pdf",
+    "document": "S21 Hyd. User Guide-V4.0.14 (2025-03-20)",
+    "as_of": "2026-12-26",
+    "notes": "The Product Manual v1.2.3 of the same date prints a width of 163 mm; the User Guide and the sibling S21+ Hyd. and S21 XP Hyd. manuals print 173 mm."
+  },
+  {
+    "id": "s21-imm",
+    "length_mm": 293,
+    "width_mm": 236,
+    "height_mm": 364,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/ac699b0f-d0c2-4a82-b9ef-cca87bf1ecd9/2025/03/17/15/S21%20Imm.%20Product%20Manual-v1.0.0.pdf",
+    "document": "S21 Imm. Product Manual-v1.0.0 (2025-03-17)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21-plus",
+    "length_mm": 450,
+    "width_mm": 219,
+    "height_mm": 293,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/df6e1cde-51de-468d-8f5f-4597e86ef164/2025/10/13/09/S21%2B%20Product%20Manual%20V1.1.3.pdf",
+    "document": "S21+ Product Manual V1.1.3 (2025-10-13)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "sealminer-a2",
+    "length_mm": 365,
+    "width_mm": 197,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P241127000001",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a15-pro",
+    "length_mm": 301,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a15pro-221t",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21e-hyd",
+    "length_mm": 339,
+    "width_mm": 176,
+    "height_mm": 208,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/743a1a63-754a-4d81-beb2-d55a8935e8c7/2026/08/17/10/S21e%20Hyd.%20Product%20Manual-v1.3.2.pdf",
+    "document": "S21e Hyd. Product Manual-v1.3.2 (2026-08-17)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s21",
+    "length_mm": 400,
+    "width_mm": 195,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/f678b7d3-9681-495e-ab91-3533eb57388c/2025/04/10/14/S21%20Product%20Manual-v4.5.3.pdf",
+    "document": "S21 Product Manual-v4.5.3 (2025-04-10)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m60s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM60S_1760948331396.pdf",
+    "document": "WhatsMiner M60S specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m66s",
+    "length_mm": 401,
+    "width_mm": 147,
+    "height_mm": 267.5,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM66S_1760947624158.pdf",
+    "document": "WhatsMiner M66S specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "Printed as \"Size with Handle\" 267.5 x 147 x 401 mm; stored with the long side as the length."
+  },
+  {
+    "id": "a1566",
+    "length_mm": 301,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a1566-185t-3420w-november-future",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a15",
+    "length_mm": 301,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a15-194t",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m60",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM60_1760948365793.pdf",
+    "document": "WhatsMiner M60 specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "nerdqaxe-plus-plus",
+    "length_mm": 165,
+    "width_mm": 89,
+    "height_mm": 60,
+    "basis": "spec",
+    "height_basis": "estimate",
+    "source": "https://github.com/shufps/qaxe",
+    "document": "NerdQAxe++ KiCad board file, Edge.Cuts outline",
+    "as_of": "2026-12-26",
+    "notes": "Length and width are the board outline; the height is an allowance for the heatsink and fan, not a published figure."
+  },
+  {
+    "id": "bitaxe-gamma",
+    "length_mm": 99.8,
+    "width_mm": 56.5,
+    "height_mm": 50,
+    "basis": "spec",
+    "height_basis": "estimate",
+    "source": "https://github.com/bitaxeorg/bitaxeGamma",
+    "document": "KiCad board file, tag 602, Edge.Cuts outline",
+    "as_of": "2026-12-26",
+    "notes": "Length and width are the board outline; the height is an allowance for the heatsink and fan, not a published figure."
+  },
+  {
+    "id": "avalon-q",
+    "length_mm": 455,
+    "width_mm": 130.5,
+    "height_mm": 440,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-q-1",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "bitaxe-gt",
+    "length_mm": 112,
+    "width_mm": 65,
+    "height_mm": 50,
+    "basis": "spec",
+    "height_basis": "estimate",
+    "source": "https://github.com/bitaxeorg/BitaxeGT",
+    "document": "KiCad board file, tag 801, Edge.Cuts outline",
+    "as_of": "2026-12-26",
+    "notes": "Length and width are the board outline; the height is an allowance for the heatsink and fan, not a published figure."
+  },
+  {
+    "id": "avalon-mini-3",
+    "length_mm": 760,
+    "width_mm": 104,
+    "height_mm": 214.5,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-mini-3",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "avalon-nano-3s",
+    "length_mm": 205,
+    "width_mm": 115,
+    "height_mm": 58.5,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-nano-3s-1",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "avalon-nano-3",
+    "length_mm": 205,
+    "width_mm": 115,
+    "height_mm": 57,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-nano-3",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s23-xp-hyd",
+    "length_mm": 409,
+    "width_mm": 176,
+    "height_mm": 208,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/57f30c52-f53f-496c-a52e-179443ea969b/2026/09/07/18/S23%20XP%20Hyd.%20Product%20Manual-v1.0.4.pdf",
+    "document": "S23 XP Hyd. Product Manual-v1.0.4 (2026-09-07)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "sealminer-a4-ultra-hyd",
+    "length_mm": 665,
+    "width_mm": 482,
+    "height_mm": 86,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P260328000003",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "sealminer-a4-pro-air",
+    "length_mm": 365,
+    "width_mm": 197,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P260328000001",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26",
+    "notes": "Read from the \"Compact Form\" panel of the product page (197 x 365 x 292 mm)."
+  },
+  {
+    "id": "sealminer-a4-pro-hyd",
+    "length_mm": 665,
+    "width_mm": 482,
+    "height_mm": 86,
+    "basis": "spec",
+    "source": "https://www.bitdeer.com/shop/product/P260328000002",
+    "document": "Bitdeer product page, specification table, \"Product Dimensions, W*D*H, mm\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m73s-plus",
+    "length_mm": 663,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "family",
+    "borrowed_from": "Whatsminer M73",
+    "coolant_lpm": [
+      10.0,
+      10.0
+    ],
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM73_1775811562514.pdf",
+    "document": "WhatsMiner M73 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No sheet for the M73S+ itself; the M73 sheet is the series reference."
+  },
+  {
+    "id": "m76s-plus",
+    "length_mm": 401,
+    "width_mm": 147,
+    "height_mm": 267.5,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M66S",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM66S_1760947624158.pdf",
+    "document": "WhatsMiner M66S specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No published dimensions found; uses the M66S immersion chassis."
+  },
+  {
+    "id": "s19-xp-hyd",
+    "length_mm": 410,
+    "width_mm": 170,
+    "height_mm": 209,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/56d32052-8b62-485c-b91a-94a2df8e426d/2025/03/20/10/S19%20XP%20Hyd.%20Product%20Manual_v1.4.2.pdf",
+    "document": "S19 XP Hyd. Product Manual_v1.4.2 (2025-03-20)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a1466",
+    "length_mm": 271,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a1466-150t",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19-xp",
+    "length_mm": 400,
+    "width_mm": 195,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/74d8620d-c376-4b0e-8755-2151e7e1980a/2025/04/08/17/S19%20XP%20Product%20Manual_v1.3.1.pdf",
+    "document": "S19 XP Product Manual_v1.3.1 (2025-04-08)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m53s",
+    "length_mm": 663,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M63",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM63_1766127870170.pdf",
+    "document": "WhatsMiner M63 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No published dimensions found; uses the M63 hydro chassis."
+  },
+  {
+    "id": "m56s",
+    "length_mm": 401,
+    "width_mm": 147,
+    "height_mm": 267.5,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M66",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM66_1760947600855.pdf",
+    "document": "WhatsMiner M66 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No published dimensions found; uses the M66 immersion chassis."
+  },
+  {
+    "id": "m50s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM50S%2B%2B_1760947002245.pdf",
+    "document": "WhatsMiner M50S++ specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m50s-pro",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM50S%2B_1760946979662.pdf",
+    "document": "WhatsMiner M50S+ specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19k-pro",
+    "length_mm": 400,
+    "width_mm": 195,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/e7906193-0742-4cb6-b42e-0787075f49ca/2025/09/16/15/S19k%20Pro%20Product%20Manual%20V5.1.pdf",
+    "document": "S19k Pro Product Manual V5.1 (2025-09-16)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a1426",
+    "length_mm": 271,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a1446-130t-3360w",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a1366",
+    "length_mm": 297,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://web.archive.org/web/20221201170016/https://canaan.io/product/avalon-made-a1366",
+    "document": "Canaan product page, archived copy, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19-pro-hyd",
+    "length_mm": 410,
+    "width_mm": 196,
+    "height_mm": 209,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/bc46aa92-c9aa-4d42-913b-669264a74148/2024/08/02/17/S19%20Pro%2B%20Hyd.%20Product%20Manual_v1.0.1.pdf",
+    "document": "S19 Pro+ Hyd. Product Manual_v1.0.1 (2024-08-02)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19-pro-plus",
+    "length_mm": 400,
+    "width_mm": 195,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/6a2f3e9b-9cb2-42c2-ab9e-add856d76dfa/2023/07/27/16/S19j%20Pro%2B%20Manual.pdf",
+    "document": "S19j Pro+ Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m50",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM50_1745223329978.pdf",
+    "document": "WhatsMiner M50 specification sheet",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19-pro",
+    "length_mm": 370,
+    "width_mm": 195.5,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/3a1ba56c-d160-40be-865a-77b02fb47751/2023/07/27/16/S19%20Pro%20Server%20Manual.pdf",
+    "document": "S19 Pro Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19j-pro",
+    "length_mm": 400,
+    "width_mm": 195.5,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/66a551b1-5c2d-49db-bcc9-fe2365dddee0/2023/07/27/16/S19j%20Pro%20Server%20Manual.pdf",
+    "document": "S19j Pro Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m33s",
+    "length_mm": 663,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M63",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM63_1766127870170.pdf",
+    "document": "WhatsMiner M63 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No published dimensions found; uses the M63 hydro chassis."
+  },
+  {
+    "id": "a1346",
+    "length_mm": 297,
+    "width_mm": 192,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://web.archive.org/web/20221201165141/https://canaan.io/product/avalon-made-a1346",
+    "document": "Canaan product page, archived copy, \"Net Dimensions\"",
+    "as_of": "2026-12-26",
+    "notes": "The shop page for the same model prints 271 x 192 x 292 mm."
+  },
+  {
+    "id": "m30s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMiner%C2%A0Air%20Cooling%C2%A0Miner_Operation%C2%A0Guide_V2.1_1785321204858.pdf",
+    "document": "WhatsMiner Air Cooling Miner Operation Guide V2.1, table 1-4",
+    "as_of": "2026-12-26",
+    "notes": "The guide gives one size for every model of the M30, M50 and M60 series."
+  },
+  {
+    "id": "m33s-pro",
+    "length_mm": 663,
+    "width_mm": 482.6,
+    "height_mm": 86,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M63",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMinerM63_1766127870170.pdf",
+    "document": "WhatsMiner M63 specification sheet",
+    "as_of": "2026-12-26",
+    "notes": "No published dimensions found; uses the M63 hydro chassis."
+  },
+  {
+    "id": "m30s-pro",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "spec",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMiner%C2%A0Air%20Cooling%C2%A0Miner_Operation%C2%A0Guide_V2.1_1785321204858.pdf",
+    "document": "WhatsMiner Air Cooling Miner Operation Guide V2.1, table 1-4",
+    "as_of": "2026-12-26",
+    "notes": "The guide gives one size for every model of the M30, M50 and M60 series."
+  },
+  {
+    "id": "a1266",
+    "length_mm": 301,
+    "width_mm": 195,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/canaan-avalon-miner-a1266-96t",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19",
+    "length_mm": 400,
+    "width_mm": 195.5,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/f97dc770-ae78-4dce-bde6-ef0d7808bc5c/2023/07/27/16/S19%20Server%20Manual.pdf",
+    "document": "S19 Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s19-hydro",
+    "length_mm": 412,
+    "width_mm": 197,
+    "height_mm": 209,
+    "basis": "spec",
+    "coolant_lpm": [
+      8.0,
+      10.0
+    ],
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/c354675f-c886-4ac8-98e1-a7cd6be93fa1/2023/11/29/16/S19%20Hyd.%20Product%20Manual.pdf",
+    "document": "S19 Hyd. Product Manual (2023-11-29)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "t19",
+    "length_mm": 400,
+    "width_mm": 195.5,
+    "height_mm": 290,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/49a816f8-9013-439f-988f-dafd8444a5f5/2024/04/24/17/T19%20Server%20Manual.pdf",
+    "document": "T19 Server Manual (2024-04-24)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "a1246",
+    "length_mm": 331,
+    "width_mm": 195,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a1246-90t-1",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s17-pro",
+    "length_mm": 298.2,
+    "width_mm": 178,
+    "height_mm": 296.6,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/ec2cd297-fc7d-4ad1-accf-a7e4859d1f8d/2023/07/27/16/S17,%20S17%20Pro,%20T17%20Server%20Manual.pdf",
+    "document": "S17, S17 Pro, T17 Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m31s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M30 series",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMiner%C2%A0Air%20Cooling%C2%A0Miner_Operation%C2%A0Guide_V2.1_1785321204858.pdf",
+    "document": "WhatsMiner Air Cooling Miner Operation Guide V2.1, table 1-4",
+    "as_of": "2026-12-26",
+    "notes": "The guide does not list this series; uses the size it gives for the M30, M50 and M60 series."
+  },
+  {
+    "id": "a1166-pro",
+    "length_mm": 331,
+    "width_mm": 195,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://shop.canaan.io/products/avalon-miner-a1166-pro-81t-3400w",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m31s-pro",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M30 series",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMiner%C2%A0Air%20Cooling%C2%A0Miner_Operation%C2%A0Guide_V2.1_1785321204858.pdf",
+    "document": "WhatsMiner Air Cooling Miner Operation Guide V2.1, table 1-4",
+    "as_of": "2026-12-26",
+    "notes": "The guide does not list this series; uses the size it gives for the M30, M50 and M60 series."
+  },
+  {
+    "id": "s17e",
+    "length_mm": 340,
+    "width_mm": 178,
+    "height_mm": 304.3,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/b7fd2766-2ca3-429a-9e5a-a1d38ddc3e8b/2023/07/27/16/S17e%20Server%20Manual.pdf",
+    "document": "S17e Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "e11",
+    "length_mm": 310,
+    "width_mm": 196,
+    "height_mm": 215,
+    "basis": "reseller",
+    "source": "https://hashrateindex.com/rigs/ebit-e11++-44th",
+    "document": "Hashrate Index rig page, \"Dimensions (mm)\"",
+    "as_of": "2026-12-26",
+    "notes": "Printed as 215x196x310 without naming the axes; stored with the long side as the length."
+  },
+  {
+    "id": "m20s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M30 series",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMiner%C2%A0Air%20Cooling%C2%A0Miner_Operation%C2%A0Guide_V2.1_1785321204858.pdf",
+    "document": "WhatsMiner Air Cooling Miner Operation Guide V2.1, table 1-4",
+    "as_of": "2026-12-26",
+    "notes": "The guide does not list this series; uses the size it gives for the M30, M50 and M60 series."
+  },
+  {
+    "id": "a1166",
+    "length_mm": 331,
+    "width_mm": 195,
+    "height_mm": 292,
+    "basis": "family",
+    "borrowed_from": "a1166-pro",
+    "source": "https://shop.canaan.io/products/avalon-miner-a1166-pro-81t-3400w",
+    "document": "Canaan shop product page, \"Net Dimensions\"",
+    "as_of": "2026-12-26",
+    "notes": "No page for the non-Pro 1166; uses the 1166 Pro chassis."
+  },
+  {
+    "id": "t17",
+    "length_mm": 298,
+    "width_mm": 175,
+    "height_mm": 304,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/f041990f-1d6b-4265-b538-a4933cbabffe/2023/07/27/16/T17%2B%20Server%20Manual.pdf",
+    "document": "T17+ Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "e12",
+    "length_mm": 310,
+    "width_mm": 196,
+    "height_mm": 215,
+    "basis": "reseller",
+    "source": "https://hashrateindex.com/rigs/ebang-ebit-e12+-50th",
+    "document": "Hashrate Index rig page, \"Dimensions (mm)\"",
+    "as_of": "2026-12-26",
+    "notes": "Printed as 215x196x310 without naming the axes; stored with the long side as the length."
+  },
+  {
+    "id": "t17e",
+    "length_mm": 298.2,
+    "width_mm": 178,
+    "height_mm": 304.3,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/b5c5cb28-dc01-4e9c-bc84-bd6d6f2787be/2023/07/27/16/T17e%20Server%20Manual.pdf",
+    "document": "T17e Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "m21s",
+    "length_mm": 430,
+    "width_mm": 155,
+    "height_mm": 226,
+    "basis": "estimate",
+    "borrowed_from": "Whatsminer M30 series",
+    "source": "https://aws-microbt-com-bucket.s3.us-west-2.amazonaws.com/WhatsMiner%C2%A0Air%20Cooling%C2%A0Miner_Operation%C2%A0Guide_V2.1_1785321204858.pdf",
+    "document": "WhatsMiner Air Cooling Miner Operation Guide V2.1, table 1-4",
+    "as_of": "2026-12-26",
+    "notes": "The guide does not list this series; uses the size it gives for the M30, M50 and M60 series."
+  },
+  {
+    "id": "a1066",
+    "length_mm": 331,
+    "width_mm": 195,
+    "height_mm": 292,
+    "basis": "spec",
+    "source": "https://web.archive.org/web/20200923032734/https://canaan.io/product/%E9%98%BF%E7%93%A6%E9%9A%86a1066",
+    "document": "Canaan product page, archived copy, \"Net Dimensions\"",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "s9",
+    "length_mm": 350,
+    "width_mm": 135,
+    "height_mm": 158,
+    "basis": "spec",
+    "source": "https://assets-product.bitmain.com.cn/shop-product-s3/firmware/a96e87f6-563a-4a2f-813a-957ef8592732/2023/07/27/16/S9%20Server%20Manual.pdf",
+    "document": "S9 Server Manual (2023-07-27)",
+    "as_of": "2026-12-26"
+  },
+  {
+    "id": "bitaxe-supra",
+    "length_mm": 99.8,
+    "width_mm": 56.5,
+    "height_mm": 50,
+    "basis": "spec",
+    "height_basis": "estimate",
+    "source": "https://github.com/bitaxeorg/bitaxeSupra",
+    "document": "KiCad board file, tag 403, Edge.Cuts outline",
+    "as_of": "2026-12-26",
+    "notes": "Length and width are the board outline; the height is an allowance for the heatsink and fan, not a published figure."
+  }
+]

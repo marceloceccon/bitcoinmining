@@ -752,3 +752,62 @@ Claude SEO (AgriciDaniel/claude-seo) was already installed at the latest release
 - Cause: OpenNext matches `has: host` with an unanchored `new RegExp(value)`, so `bitcoinminingfarmcalculator.com` also matched `www.…`. `next start` anchors the match, and the workerd check sent Host `127.0.0.1`, so neither caught it.
 - Mitigation: rolled the Worker back to version `f3f4392b` (2026-10-05) via the API. `www` was back to 200 within seconds.
 - Fix (`fix/apex-redirect-loop`): the anchored value `^bitcoinminingfarmcalculator\\.com$`, plus a regression test that applies OpenNext's and Next's matching to the real config. It fails on the old config. Re-verified with workerd using real Host headers: `www` returns 200 on every path, and the apex 308s to www.
+
+---
+
+## 12. 3D twin (2026-12-26, branch `feat/3d-twin`)
+
+Goal: the farm the calculator designs, drawn to scale in three.js. In the user's words, "mesmerizing and engineering accurate".
+
+**Decisions (asked 2026-12-26, all answered "A")**
+- **Shape and placement:** a living twin inside the product. It replaces the hero schematic and opens into a full-screen route (`/farm`) with the calculator's inputs as a HUD and a clock (time of day at the pinned site; the forecast played month by month through the next halving).
+- **When to-scale 3D contradicts the engine:** add a physical layer (sourced dimensions, layout, fit checks) and leave the money alone. Existing outputs and golden fixtures stay identical; contradictions show as warnings.
+- **The Control Room brief:** it binds on the homepage (no ambient motion; Lighthouse, axe and mobile bars hold). The full-screen route gets cinematic licence: real sun and sky for the site, camera moves, a thermal-camera view, desktop-first.
+
+**Rules for this work**
+- The scene always shows the engine's counts. What doesn't fit is drawn and flagged, never silently corrected.
+- `lib/twin/*` is pure and imports no three.js: it is unit-tested, and the homepage bundle uses it before any 3D code loads.
+- Every figure the engine already computes is read from `FarmReport`; nothing is recomputed for display. The physical layer stays out of `computeFarmReport`, the REST API and MCP.
+- No dimension is written from memory. Each has a source and a date in `data/`, or it is a labelled form-factor estimate.
+- No engine file in `lib/`, no existing `data/*.json`, nothing in `tests/golden/` and not `public/openapi.json` may change.
+
+**Tasks**
+- [x] Spike: lazy canvas in the hero behind a capability gate; SVG stays first paint and fallback. Checked against the unchanged baseline: e2e 81 passed, `/` first load 219 → 220 kB (three.js in its own chunk), mobile Lighthouse 100/100/96/100 → 99/100/96/100.
+- [x] Physical data: miner dimensions per catalog id, container, rack and transformer envelopes, each with a source
+- [x] `lib/twin`: layout, fit checks, flows, sun position, forecast timeline, text alternative; unit tests and layout fixtures
+- [x] Scene renderer shared by the hero and `/farm`
+- [x] Hero: engine-driven flows only, fixed camera, both themes, no pointer capture
+- [x] `/farm`: HUD on the shared stores, clock, sun and sky, camera moves, thermal / airflow / power views, reduced motion
+- [x] e2e and axe for both; SEO wiring (metadata, sitemap, nav)
+- [x] Docs: ARCHITECTURE section, `data/README.md` sources, README, `tests/README.md`
+
+### Review
+**What was built**
+- `data/minerDimensions.json` (90 rows: 74 from the maker's own document for the model, 4 from a sibling's, 2 from a reseller listing, 10 labelled estimates) and `data/siteEquipment.json`.
+- `lib/twin/`: `physical`, `layout`, `checks`, `flows`, `sun`, `timeline`, `camera`, `scene`, `labels`, `describe`, `capability`. Pure, no three.js, 85 unit tests.
+- `components/twin/`: one scene (`SiteScene`) drawn by the hero (`HeroTwin`, page tokens, fixed camera) and by `/farm` (`FarmStage` + `FarmExperience`: sky and sun, camera positions, four views, HUD, two clocks).
+- The engine, the existing catalogs, the golden fixtures and `public/openapi.json` are untouched.
+
+**What the to-scale model found in the engine's rules of thumb** (reported as findings, nothing changed)
+- A 20 ft container holds 240 Antminer S21 XP at the twin's clearances, not 250; 384 of the S21 XP Hyd.
+- A 42U rack holds about 10 current air-cooled units, not 50. The twin draws the 50 as an open shelving bay.
+- The current figure puts the whole load on one 220 V circuit (1,740 A for Small Farm); its three-phase transformer carries 580 A per line.
+- Small farms get the catalog's largest fan regardless of need: Home runs one at 160x the required air.
+- Catalog: `D4-267-6X800` lists 13,054 m3/h of air where its siblings list about 120,000. Not changed; worth checking against the maker's sheet.
+
+**Decisions made while building**
+- The 3D library's HTML label helper threw on removal (a React `removeChild` error), so labels are the page's own elements, positioned by the scene each frame. Labels that would cover each other slide apart (`lib/twin/labels.ts`), and their leader lines are drawn on the same page layer so they still meet.
+- The hero's Schematic / 3D switch appears after load; its row has a fixed height on wide screens so the page does not move (it shifted 13 px before this, a layout shift of 0.06 that the mobile Lighthouse run could not see).
+- The thermal view draws coolant supply at the design ambient, a floor a dry cooler approaches and never reaches (the catalog states no approach temperature). The legend says the coolant is shown at its coldest.
+- The Inside camera on a rack farm aims at the miners that are there: a bay built for 50 holding 10 is mostly air, and the bay's own centre put them at the edge of the view.
+- A browser that renders WebGL in software gets `/farm` as a held frame (the same as reduced motion): camera positions, drags and view changes redraw it, nothing animates. That is what keeps the page usable without a graphics card.
+- The forecast clock uses the saved projection settings. A horizon that ends before the next halving is extended to pass it (never shortened; a target-price scenario keeps its own), and the extension is local to `/farm`.
+- Southern sites: the site keeps its orientation (front to the equator) and the sun's compass direction is turned half round, which is the same geometry as turning the site.
+- Cables, pipes, pulses, fence and poles are drawing conventions; ARCHITECTURE.md section 23 lists them as not to scale.
+
+**Last results** (2026-12-26): lint and typecheck clean; 739 unit tests; e2e 116 passed, 4 skipped; no diff against `main` in the engine, the existing catalogs, the golden fixtures or `public/openapi.json`. Mobile Lighthouse: `/` 100 / 100 / 96 / 100 (LCP 0.9 s, TBT 80-90 ms, CLS 0.003); `/farm` 73 / 100 / 96 / 100 under software rendering (TBT about 1.5 s).
+
+**Not verified**
+- Frame rate on a real GPU: this environment renders WebGL in software only. Measured instead: 23 draw calls / 4k triangles (Small Farm), 23 / 38k (Industrial), 29 / 260k (12,000 miners in 48 containers), all without shadows.
+- The paths reserved for real hardware (the hero's own upgrade to 3D, moving frames, shadows, the orbit) were run and looked at with the software renderer made to report itself as a graphics card (`asGraphicsCard` in `e2e/twin.spec.ts`). That shows they work and draw correctly. It says nothing about speed, and the 2x pixel ratio was not exercised.
+
