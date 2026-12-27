@@ -843,9 +843,32 @@ The owner approved a revamp of the full-screen farm's rendering and models, with
   - Models (`real/models.ts`): 20 ft container (corner posts and castings, rails, corrugated walls and roof, louvre banks, lit interior) and air-cooled miner (case, supply, fans with swept blades, status light), both held to their sourced envelopes by `tests/twin.models.test.ts`. Detail inside the envelope is a drawing convention.
   - Textures (`real/textures.ts`): gravel, earth and concrete drawn in code. No downloaded assets yet.
   - Cutaway: the Inside camera opens the front wall and roof; any other camera closes them; a Cutaway button overrides either; `?cut=1|0` in a link. Closed and seen from outside, the miners are not drawn at all.
-- [ ] **Phase 1. Rendering.** Decide by measurement on a real GPU: shadow map size, phones (flat today), a cheaper miner for very large farms.
-- [ ] **Phase 2. Housing.** Shelving bays and the rack room in detail; shelving uprights inside containers; liquid-cooled miners; overflow drawing.
-- [ ] **Phase 3. Plant.** Transformer, switchgear, dry coolers, exhaust fans, fence, pole and line; SimReady yard props with source rows and credit.
-- [ ] **Phase 4. Polish.** Airflow drawn as streaks instead of dots; camera framing inside; labels; the hero's low-detail shapes.
-- [ ] **Phase 5. Budgets, tests, docs, PR.** Draw-call and triangle budgets per preset, a pixel guard for the thermal view, ARCHITECTURE.md section 23 (drawing conventions for the added detail), methodology credit.
+- [x] **Phase 1. Rendering, as far as it can be decided without a graphics card.** By counting what a frame draws instead of timing it:
+  - Miner detail in three steps (`minerDetail`): full to 1,500 miners, lean to 4,000, far beyond, so the miners of any site stay under 650,000 triangles. PV modules go lean from 240.
+  - Nothing is drawn behind closed container walls: miners of either cooling, and the shelving.
+  - Shadows are held and redrawn only when something that casts one changes.
+- [ ] **Phase 1, still open: measure on a real GPU.** Frame rate on a desktop and a phone, then decide the shadow-map size (4096 today) and whether phones can have the detailed look (plain today). Nothing here can time a frame.
+- [x] **Phase 2. Housing.** Shelving steel in containers and rack bays (`lib/twin/shelving.ts`: uprights, beams, decks, end frames with rungs and braces on a bay), liquid-cooled miners with their couplings. Two things left as they were, on purpose: the rack room stays an outline, because the engine prices no building; miners that do not fit stay the plain warning boxes, because they are a finding and not equipment.
+- [x] **Phase 3. Plant.** Pad- and pole-mounted transformers, switchboard and panels, wall fans, dry coolers on legs, the exhaust wall's frame, poles with conductors, a chain-link fence, PV modules on rails and legs, round cables and pipes on stands (`components/twin/shapes/plant.ts`, `PlantShapes.tsx`). Three SimReady props with a source row each and a credit on the methodology page: guard rails by the pad transformers, pallets and a crate in a free corner.
+- [x] **Phase 4. Polish.** Air drawn as streaks in the detailed look; an Inside view that stands in the aisle and looks at the miners; the homepage hero draws the same models in the page's colours (`useFinish("page")`). Labels were left as they are.
+- [x] **Phase 5. Budgets, tests, docs, PR.** A frame budget per preset (`FRAME_BUDGET` in `e2e/twin.spec.ts`) and a triangle budget for the miners of any site; the thermal, airflow and power views compared between the two looks; ARCHITECTURE.md section 23, `data/README.md`, `tests/README.md`; the methodology credit.
+
+### Review
+**What was built**
+- `components/twin/shapes/`: `models.ts` and `plant.ts` build every model in code on the envelope the layout places; `finish.ts` gives one set of shapes two finishes (under the sky for `/farm`, the page's colours for the hero); `SiteShapes.tsx` and `PlantShapes.tsx` draw them as instanced batches.
+- `components/twin/real/`: ground, pad, fence mesh, textures drawn in code, and the yard props.
+- `lib/twin/shelving.ts`, `lib/twin/props.ts`, and in `lib/twin/scene.ts` the rules for what carries what (pads, legs, stands, solar mounting). Pure and unit-tested, like the rest of `lib/twin/`.
+- The plain drawing is unchanged: Thermal, Airflow and Power always use it, and their pictures are the same as before this branch.
+
+**Decisions made while building**
+- Props are kept out of the engineering: not in the layout, the findings, the labels or the camera framing. They go only where they clear everything the layout places, and a site with no room goes without.
+- Of the SimReady set only three models were light enough: its tank is 135,000 triangles and its fire extinguishers 50,000 to 100,000, more than a whole farm. The three files were made smaller (textures 1024 to 512 px, physics data removed: 1.62 MB to 0.71 MB). That change, and the USD-to-glTF conversion they come from (`codepawl/simready-glb`, also CC BY 4.0), are stated with the credit, as CC BY asks.
+- No post-processing pass: the library that provides them does not support three r188. The look comes from the sky's own light, one sun with a shadow, and the surfaces.
+- Counting the largest site the layout draws, and not only the presets, found a frame of 1.9 million triangles (12,000 miners, every container open; about twice that when the shadows are redrawn) and that liquid-cooled miners were drawn behind closed walls. Both fixed (Phase 1); the same frame is 1.0 million.
+
+**Last results** (2026-12-27): lint and typecheck clean; 1,181 unit tests; e2e 128 passed, 16 skipped (the detailed look's tests run in one browser project only). First load against `7337c95`, built the same way: `/` 230 kB, unchanged; `/farm` 220 → 221 kB; the models, the loader and the props load with the scene, after first paint.
+
+**Not verified**
+- Frame rate on a real GPU, as in section 12. What is known is the count: 44 to 53 draw calls and 22,000 to 83,000 triangles for the four presets (detailed look, overview, closed).
+- The detailed look on a phone: phones keep the plain drawing unless the link says `look=real`.
 

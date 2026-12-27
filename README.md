@@ -14,7 +14,7 @@
 - **Electrical sizing.** Miner count and parasitic load set kW, amps and transformer kVA (single- to three-phase tiers), cabling and breakers.
 - **Itemized economics.** 12 CAPEX lines (miners, transformer, racks or containers, cooling, labor, import taxes …) and an itemized OPEX that the forecast reuses.
 - **Live-network forecasts.** Revenue is your share of the live network hashrate × (block subsidy + transaction fees); halvings come from block height; network growth defaults to the trailing 12-month trend; the BTC price follows a scenario you choose (flat, ±% per year, or a target) — no Stock-to-Flow.
-- **The farm in 3D, to scale.** The hero and the [/farm](https://www.bitcoinminingfarmcalculator.com/farm) route draw the configured farm from maker dimensions: miners on their shelves, containers or racks, fans, dry coolers, transformers. Air and coolant move at the engine's own flow figures, a thermal view shows the design-day temperatures, the sun follows the site's latitude, and the forecast plays through the next halving. Where real sizes disagree with a rule of thumb (250 units in a container, 50 in a rack), it says so.
+- **The farm in 3D, to scale.** The hero and the [/farm](https://www.bitcoinminingfarmcalculator.com/farm) route draw the configured farm from maker dimensions: miners on their shelves, containers or racks, fans, dry coolers, transformers. Air and coolant move at the engine's own flow figures, a thermal view shows the design-day temperatures, the sun follows the site's latitude, and the forecast plays through the next halving. Where real sizes disagree with a rule of thumb (250 units in a container, 50 in a rack), it says so. On a wide screen with a graphics card the full-screen view is drawn in detail: containers that open, shelving, transformers, fans and coolers, each a model built in code on the same sourced size.
 - **One tested engine, three surfaces.** Pure TypeScript, run in the browser (no calculation requests), by `/api/*`, and by MCP. Golden fixtures pin every number; any change that moves one is explained.
 - **Documented.** [ARCHITECTURE.md](ARCHITECTURE.md) gives every formula and its accuracy; [data/README.md](data/README.md) gives every price its source.
 
@@ -95,4 +95,4 @@ No accounts. No cookies. Anonymous page analytics only (Vercel Analytics, Cloudf
 
 ## License
 
-MIT
+MIT, with one exception: the three 3D models in `public/twin/props/` (a pallet, a crate and a guard rail) are from NVIDIA's SimReady assets and are licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Their source and the changes made to them are in [`data/twinProps.json`](data/twinProps.json).
