@@ -69,10 +69,7 @@ test('homepage without WebGL keeps the schematic and still shows the to-scale ch
   await withoutWebgl(page);
   await page.goto('/');
   await expect(page.getByRole('img', { name: /^Farm schematic/ })).toBeVisible();
-  const check = page.getByRole('button', { name: /To-scale check: 1 note/ });
-  await expect(check).toBeVisible();
-  await check.click();
-  await expect(page.getByText('580 A per line on three phases')).toBeVisible();
+  await expect(page.getByText('To-scale check: everything fits')).toBeVisible();
   await expect(page.getByTestId('hero-twin')).toHaveCount(0);
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(errors).toEqual([]);
@@ -126,7 +123,8 @@ test('/farm draws the farm and fetches nothing but the market snapshot', async (
   await expect(scene).toHaveAttribute('aria-label', /^Farm in 3D, to scale: 100 × Antminer S21 XP/);
   await expect(readout(page)).toContainText('382.73 kW');
   await expect(readout(page)).toContainText('580 A per line');
-  await expect(readout(page)).toContainText('To-scale check: 1 note');
+  await expect(readout(page)).toContainText('three-phase, 380/220 V');
+  await expect(readout(page)).toContainText('To-scale check: everything fits');
   await page.waitForLoadState('networkidle');
   expect([...new Set(api)]).toEqual(['GET /api/network']);
   // Fonts, textures and sky are all generated in the page: the scene loads nothing from elsewhere.
@@ -139,7 +137,7 @@ test('/farm edits the same farm as the calculator, and the model flags what does
   await page.goto('/farm');
   await expect(readout(page)).toContainText('1 container');
   await page.getByLabel('Quantity of Antminer S21 XP').fill('250');
-  await expect(readout(page)).toContainText('To-scale check: 1 warning, 1 note');
+  await expect(readout(page)).toContainText('To-scale check: 1 warning');
   const finding = readout(page).getByRole('button', { name: /10 miners do not fit their containers/ });
   await finding.click();
   await expect(finding).toHaveAttribute('aria-pressed', 'true');
@@ -195,7 +193,7 @@ test('/farm without WebGL falls back to the schematic and keeps the checks', asy
   await page.goto('/farm');
   await expect(page.getByTestId('farm-fallback')).toBeVisible();
   await expect(page.getByTestId('farm-fallback')).toContainText('could not start WebGL');
-  await expect(readout(page)).toContainText('580 A per line on three phases');
+  await expect(readout(page)).toContainText('580 A per line');
   await expect(page.locator('canvas')).toHaveCount(0);
   expect(errors).toEqual([]);
 });

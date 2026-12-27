@@ -195,7 +195,12 @@ export interface FarmMetrics {
   totalPowerKw: number;
   monthlyKwh: number;
   heatOutputBtuPerHour: number;
+  /** The whole load as one 220 V single-phase circuit. On three phases this is the sum of the line currents. */
   electricalCurrentAmps: number;
+  /** 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1 */
+  electricalPhases: 1 | 3;
+  /** Amps in each line conductor, at 220 V line to neutral (380 V between lines on three phases) */
+  lineCurrentAmps: number;
   transformerKva: number;
   transformerCost: number;
   cableCost: number;

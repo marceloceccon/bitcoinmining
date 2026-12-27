@@ -123,7 +123,7 @@ describe('layoutSite: presets', () => {
     expect(layout.solar).toBeNull();
     expect(layout.flows).toMatchObject({ ambientC: 35, airDeltaT: 15, exhaustC: 50 });
     expect(layout.flows.ampsPerLine).toBeCloseTo(layout.flows.ampsSinglePhase / 3);
-    expect(ids(layout)).toEqual(['three-phase-current']);
+    expect(ids(layout)).toEqual([]);
     expect(layout.totals).toMatchObject({ miners: 100, minersDrawn: 100, housingUnits: 1, racks: 2, fans: 2, transformers: 1 });
   });
 
@@ -145,7 +145,7 @@ describe('layoutSite: presets', () => {
     const returns = layout.runs.filter((run) => run.kind === 'return');
     expect(returns.map((run) => run.key)).toEqual(expect.arrayContaining(['return-container-0', 'return-container-1', 'return-manifold']));
     expect(layout.runs.filter((run) => run.kind === 'supply')).toHaveLength(returns.length);
-    expect(ids(layout)).toEqual(['three-phase-current']);
+    expect(ids(layout)).toEqual([]);
   });
 
   it('draws the Garage: one 50-slot bay in a room outline, a fan on the exhaust wall, a single-phase pad-mount', () => {
@@ -342,7 +342,10 @@ describe('describeSite', () => {
     expect(text).toMatch(/^Farm in 3D, to scale: 100 × Antminer S21 XP in 1 × 20 ft container, drawing/);
     expect(text).toContain('a 500 kVA three-phase pad-mount transformer');
     expect(text).toContain('2 exhaust fans moving 76,164 m³/h');
-    expect(text).toContain('1 note from the to-scale model');
+    expect(text).not.toContain('from the to-scale model');
+    const solar = { ...config, solar: { ...config.solar, coveragePercent: 30 } };
+    const solarReport = computeFarmReport(solar, FALLBACK_MARKET);
+    expect(describeSite(solar, solarReport, layoutSite(solar, solarReport))).toContain('1 note from the to-scale model');
   });
 
   it('describes an empty pad and a farm without a transformer', () => {

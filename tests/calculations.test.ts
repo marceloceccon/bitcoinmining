@@ -5,6 +5,7 @@ import {
   calculateMonthlyKwh,
   calculateHeatOutput,
   calculateCurrent,
+  calculateSupply,
   calculateTransformerKva,
   calculateTransformerCost,
   calculateCableCost,
@@ -244,6 +245,35 @@ describe('calculateCurrent', () => {
   it('100 × S21 Pro: 368,550 W / 220 V ≈ 1675 A', () => {
     const config = withMiners(S21_PRO, 100);
     expect(calculateCurrent(config)).toBeCloseTo(368550 / 220, 0);
+  });
+});
+
+describe('calculateSupply: phases and current per line', () => {
+  it('a farm with no transformer (under 15 kVA) is single-phase: the line carries the whole load', () => {
+    const config = withMiners(S21_PRO, 1);
+    expect(calculateSupply(config)).toEqual({ phases: 1, lineCurrentAmps: calculateCurrent(config) });
+  });
+
+  it('a single-phase transformer (up to 50 kVA) keeps one phase', () => {
+    const config = withMiners(S21_PRO, 10); // 36.9 kW → 44.2 kVA → the 50 kVA single-phase unit
+    expect(calculateTransformerKva(config)).toBeCloseTo(44.226, 2);
+    expect(calculateSupply(config).phases).toBe(1);
+    expect(calculateSupply(config).lineCurrentAmps).toBeCloseTo(36855 / 220, 1);
+  });
+
+  it('from 75 kVA the transformer is three-phase and each line carries a third: P / (3 × 220 V)', () => {
+    const config = withMiners(S21_PRO, 100); // 442 kVA → the 500 kVA three-phase unit
+    const supply = calculateSupply(config);
+    expect(supply.phases).toBe(3);
+    expect(supply.lineCurrentAmps).toBeCloseTo(368550 / (3 * 220), 1);
+    expect(supply.lineCurrentAmps * 3).toBeCloseTo(calculateCurrent(config), 6);
+  });
+
+  it('the metrics carry both figures, and the single-phase one keeps its meaning', () => {
+    const m = calculateFarmMetrics(withMiners(S21_PRO, 100));
+    expect(m.electricalPhases).toBe(3);
+    expect(m.lineCurrentAmps).toBeCloseTo(558.4, 1);
+    expect(m.electricalCurrentAmps).toBeCloseTo(368550 / 220, 0);
   });
 });
 

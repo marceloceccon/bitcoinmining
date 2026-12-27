@@ -214,9 +214,9 @@ export interface SiteFlows {
   kva: number;
   /** Required over installed kVA; null without a transformer */
   transformerLoad: number | null;
-  /** The engine's current figure: the whole load on one 220 V single-phase circuit */
+  /** The whole load as one 220 V single-phase circuit (the engine's `electricalCurrentAmps`) */
   ampsSinglePhase: number;
-  /** Current in each line of a 380/220 V three-phase supply; null on single-phase */
+  /** The engine's current in each line of a 380/220 V three-phase supply; null on single-phase */
   ampsPerLine: number | null;
 }
 

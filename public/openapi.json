@@ -627,7 +627,15 @@
           },
           "electricalCurrentAmps": {
             "type": "number",
-            "description": "* Required transformer capacity (kVA)"
+            "description": "The whole load as one 220 V single-phase circuit (A). On a three-phase supply this is the sum of the three line currents; size conductors from lineCurrentAmps."
+          },
+          "electricalPhases": {
+            "type": "number",
+            "description": "Phases of the supply: 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1"
+          },
+          "lineCurrentAmps": {
+            "type": "number",
+            "description": "Current in each line conductor (A), at 220 V line to neutral (380 V between lines on three phases), balanced load, unity power factor"
           },
           "transformerKva": {
             "type": "number",
@@ -707,6 +715,8 @@
           "monthlyKwh",
           "heatOutputBtuPerHour",
           "electricalCurrentAmps",
+          "electricalPhases",
+          "lineCurrentAmps",
           "transformerKva",
           "transformerCost",
           "cableCost",
@@ -751,7 +761,15 @@
               },
               "electricalCurrentAmps": {
                 "type": "number",
-                "description": "* Required transformer capacity (kVA)"
+                "description": "The whole load as one 220 V single-phase circuit (A). On a three-phase supply this is the sum of the three line currents; size conductors from lineCurrentAmps."
+              },
+              "electricalPhases": {
+                "type": "number",
+                "description": "Phases of the supply: 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1"
+              },
+              "lineCurrentAmps": {
+                "type": "number",
+                "description": "Current in each line conductor (A), at 220 V line to neutral (380 V between lines on three phases), balanced load, unity power factor"
               },
               "transformerKva": {
                 "type": "number",
@@ -831,6 +849,8 @@
               "monthlyKwh",
               "heatOutputBtuPerHour",
               "electricalCurrentAmps",
+              "electricalPhases",
+              "lineCurrentAmps",
               "transformerKva",
               "transformerCost",
               "cableCost",

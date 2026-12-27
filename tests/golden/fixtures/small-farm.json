@@ -113,6 +113,8 @@
     "monthlyKwh": 279580.6125,
     "heatOutputBtuPerHour": 1305857.7,
     "electricalCurrentAmps": 1739.659090909091,
+    "electricalPhases": 3,
+    "lineCurrentAmps": 579.8863636363636,
     "transformerKva": 459.27000000000004,
     "transformerCost": 38000,
     "cableCost": 769,

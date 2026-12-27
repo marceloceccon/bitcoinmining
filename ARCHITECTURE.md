@@ -75,10 +75,16 @@ heat_BTU_per_hour = P_total (W) * 3.412
 ### Current Draw
 
 ```
-amps = P_total (W) / 220V
+phases            = 3 when the selected transformer is three-phase, otherwise 1
+line_current_amps = P_total (W) / (phases * 220 V)
+single_phase_amps = P_total (W) / 220 V        (electricalCurrentAmps)
 ```
 
-- **220V** is assumed as the standard industrial single-phase voltage. Three-phase installations would use 380–480V, reducing current. This is a simplification — the calculator does not model three-phase distribution, though the transformer table switches to three-phase models from 75 kVA.
+- Miners are fed at **220 V between a line and neutral**. On three phases that is a 380/220 V supply (220 × √3 = 381 V between lines).
+- The phase count follows the transformer the engine selects (`calculateSupply`): no transformer under 15 kVA and single-phase units up to 50 kVA give one phase; from 75 kVA the table is three-phase.
+- **`lineCurrentAmps`** is what each line conductor carries, and what cables and the main breaker are sized for. On three phases it is a third of the single-phase figure: the Small Farm preset (382.73 kW) draws 580 A per line, not 1,740 A.
+- **`electricalCurrentAmps`** keeps its original meaning for API clients: the whole load as one 220 V circuit. On three phases that is the sum of the three line currents, and no conductor carries it.
+- Assumes a balanced load and unity power factor (modern miner power supplies are corrected to about 0.99). Sites on 400/230 V, 415/240 V or 480/277 V draw proportionally less; the supply voltage is not an input.
 
 ### Transformer Sizing
 
@@ -111,15 +117,15 @@ cable_cost = (cable_weight_kg * copper_price_per_kg) + (length_m * $15)
 Computed in the dashboard's Electrical Panel card (`components/MetricsDashboard.tsx`), not in `lib/`:
 
 ```
-main_breaker = total_amps / 0.8      (NEC 80% continuous load rule), rounded up to
+main_breaker = line_current_amps / 0.8   (NEC 80% continuous load rule), rounded up to
                20/30/40/50/60/100/200 A, or to the next 100 A above that
-branch_circuits = ceil(total_amps / 24)  (30A breakers at 80% = 24A usable)
+branch_circuits = ceil(single_phase_amps / 24)  (30A breakers at 80% = 24A usable)
 panel_slots = ceil(circuits / 2) * 2     (panels have even slot counts)
 panels = ceil(panel_slots / 42)          (20-, 30- or 42-slot panel)
 ```
 
 - Based on the US National Electrical Code (NEC) Article 210.20 for continuous loads.
-- Assumes 220V, 30A branch breakers (standard for mining PDU connections).
+- Assumes 220V, 30A branch breakers (standard for mining PDU connections). Branch circuits are single-phase, so their count comes from the single-phase total; on three phases they spread over the three lines and the main breaker is a three-pole unit sized from the current per line.
 
 ---
 
@@ -815,7 +821,6 @@ The engine fixes how many units go in a container (250) or a rack (50), not how 
 | `airflow-short`, `dry-cooler-short` | Installed airflow or derated dry-cooler capacity against the engine's requirement (auto-sizing covers both, so normally only after a manual cooling selection) |
 | `fan-oversize` | Installed airflow more than 5× the requirement: the engine always picks its largest fan |
 | `rack-42u` | The engine's 50 per rack against what a 42U frame holds of that model |
-| `three-phase-current` | The engine's current figure (whole load on one 220 V circuit) against the current per line when the selected transformer is three-phase |
 | `immersion-tanks` | Immersion units are drawn on shelves; the engine prices no tanks |
 | `dimensions-borrowed` | A model whose size was borrowed from a sibling or its class |
 | `solar-area`, `draw-cap` | The land the engine's solar figure takes, against the farm's own pad; and sites too large to draw unit by unit |

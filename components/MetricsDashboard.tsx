@@ -7,6 +7,7 @@ import Tooltip from "./ui/Tooltip";
 import { useFarmStore } from "@/lib/store";
 import { useCalculation, useMarket } from "@/lib/apiClient";
 import { dailyBtcMined, monthlyBtcMined } from "@/lib/unitEconomics";
+import { LINE_VOLTAGE, PHASE_VOLTAGE } from "@/lib/calculations";
 import { autoSelectTransformer, NO_TRANSFORMER_THRESHOLD_KVA } from "@/lib/transformerData";
 import {
   formatHashRate,
@@ -71,7 +72,10 @@ export default function MetricsDashboard() {
     {
       icon: Gauge,
       label: "Electrical Current",
-      value: `${metrics.electricalCurrentAmps.toFixed(1)} A @ 220V`,
+      value:
+        metrics.electricalPhases === 3
+          ? `${metrics.lineCurrentAmps.toFixed(1)} A per line · 3-phase ${LINE_VOLTAGE}/${PHASE_VOLTAGE} V`
+          : `${metrics.lineCurrentAmps.toFixed(1)} A · ${PHASE_VOLTAGE} V single-phase`,
       color: "text-muted",
     },
     {
@@ -272,7 +276,7 @@ export default function MetricsDashboard() {
       <NoiseCard config={config} dryCoolers={dryCoolers} airFans={airFans} />
 
       {/* Electrical Panel */}
-      <BreakerCard totalPowerKw={metrics.totalPowerKw} totalAmps={metrics.electricalCurrentAmps} transformerKva={metrics.transformerKva} />
+      <BreakerCard totalPowerKw={metrics.totalPowerKw} totalAmps={metrics.electricalCurrentAmps} lineAmps={metrics.lineCurrentAmps} phases={metrics.electricalPhases} />
     </div>
   );
 }
@@ -384,11 +388,15 @@ function NoiseCard({ config, dryCoolers, airFans }: { config: FarmConfig; dryCoo
 
 const BREAKER_SIZES = [20, 30, 40, 50, 60, 100, 200] as const;
 
-function BreakerCard({ totalPowerKw, totalAmps, transformerKva }: { totalPowerKw: number; totalAmps: number; transformerKva: number }) {
+/**
+ * `totalAmps` is the whole load as one 220 V circuit; it counts the 220 V
+ * branch circuits. `lineAmps` is what each line conductor carries, which is
+ * what the main breaker sees: a third of the total on three phases.
+ */
+function BreakerCard({ totalPowerKw, totalAmps, lineAmps, phases }: { totalPowerKw: number; totalAmps: number; lineAmps: number; phases: 1 | 3 }) {
   if (totalPowerKw <= 0) return null;
 
-  const VOLTAGE = 220;
-  const mainBreakerAmps = totalAmps / 0.8;
+  const mainBreakerAmps = lineAmps / 0.8;
   const mainBreakerSize = BREAKER_SIZES.find((s) => s >= mainBreakerAmps) ?? Math.ceil(mainBreakerAmps / 100) * 100;
 
   const branchBreakerAmps = 30;
@@ -404,24 +412,26 @@ function BreakerCard({ totalPowerKw, totalAmps, transformerKva }: { totalPowerKw
       <h2 className="text-lg font-bold text-fg mb-4 flex items-center gap-2">
         <CircuitBoard className="h-4 w-4 text-fg-2" />
         Electrical Panel
-        <Tooltip content="Estimated panel sizing based on NEC 80% continuous load rule. Uses 220V single/three-phase and 30A branch breakers. Verify with a licensed electrician." />
+        <Tooltip content={`Estimated panel sizing based on the NEC 80% continuous load rule. Miners run at ${PHASE_VOLTAGE} V between line and neutral on 30 A branch breakers. From 75 kVA the transformer is three-phase (${LINE_VOLTAGE}/${PHASE_VOLTAGE} V), and each line carries a third of the load. Balanced load and unity power factor assumed. Verify with a licensed electrician.`} />
       </h2>
       <div className="space-y-1 text-sm">
         <div className="flex justify-between px-2 py-1.5 rounded row-hover">
           <span className="text-muted">Total Load</span>
-          <span className="font-mono font-medium text-fg-2 tabular-nums">{totalAmps.toFixed(0)} A @ {VOLTAGE}V</span>
+          <span className="font-mono font-medium text-fg-2 tabular-nums">
+            {phases === 3 ? `${lineAmps.toFixed(0)} A per line` : `${lineAmps.toFixed(0)} A @ ${PHASE_VOLTAGE} V`}
+          </span>
         </div>
         <div className="flex justify-between px-2 py-1.5 rounded row-hover">
           <span className="text-muted flex items-center gap-1">
             Main Breaker
-            <Tooltip content="Minimum main breaker size per NEC 80% rule: continuous load / 0.8. Round up to nearest standard size." />
+            <Tooltip content={phases === 3 ? "Minimum three-pole main breaker per the NEC 80% rule: current per line / 0.8, rounded up to the nearest standard size." : "Minimum main breaker size per NEC 80% rule: continuous load / 0.8. Round up to nearest standard size."} />
           </span>
           <span className="font-mono font-medium text-fg-2 tabular-nums">{mainBreakerSize} A</span>
         </div>
         <div className="flex justify-between px-2 py-1.5 rounded row-hover">
           <span className="text-muted flex items-center gap-1">
             Branch Circuits (30A)
-            <Tooltip content="Number of 30A branch circuits needed. Each circuit supports 24A continuous (80% of 30A) at 220V = 5.28 kW per circuit." />
+            <Tooltip content={`Number of 30A branch circuits needed. Each circuit supports 24A continuous (80% of 30A) at ${PHASE_VOLTAGE} V = 5.28 kW per circuit.${phases === 3 ? " On three phases they are spread evenly over the three lines." : ""}`} />
           </span>
           <span className="font-mono font-medium text-fg-2 tabular-nums">{circuitsNeeded} circuits</span>
         </div>
@@ -431,12 +441,12 @@ function BreakerCard({ totalPowerKw, totalAmps, transformerKva }: { totalPowerKw
             {panelCount > 1 ? `${panelCount}x ` : ""}{panelSize}-slot
           </span>
         </div>
-        {transformerKva >= 75 && (
-          <div className="flex justify-between px-2 py-1.5 rounded row-hover">
-            <span className="text-muted">Recommended</span>
-            <span className="font-mono font-medium text-fg-2 tabular-nums">3-phase 480V service</span>
-          </div>
-        )}
+        <div className="flex justify-between px-2 py-1.5 rounded row-hover">
+          <span className="text-muted">Supply</span>
+          <span className="font-mono font-medium text-fg-2 tabular-nums">
+            {phases === 3 ? `3-phase ${LINE_VOLTAGE}/${PHASE_VOLTAGE} V` : `Single-phase ${PHASE_VOLTAGE} V`}
+          </span>
+        </div>
       </div>
     </Card>
   );

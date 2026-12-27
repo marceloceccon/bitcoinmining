@@ -15,7 +15,10 @@ import { autoSelectTransformer } from '@/lib/transformerData';
 export const DAYS_PER_MONTH = 30.4375;
 const HOURS_PER_MONTH = DAYS_PER_MONTH * 24; // 730.5
 const WATTS_TO_BTU = 3.412; // BTU/h per Watt
-const VOLTAGE = 220; // Standard industrial voltage
+/** Volts between a line and neutral: what a miner's power supply is fed */
+export const PHASE_VOLTAGE = 220;
+/** Volts between two lines of the three-phase supply that gives 220 V to neutral (220 × √3 = 381, sold as 380) */
+export const LINE_VOLTAGE = 380;
 const SOLAR_PANEL_WATTS = 400;
 const SQM_PER_KW_INSTALLED = 10; // ground-mounted solar with inter-row spacing
 const SQM_TO_SQFT = 10.7639;
@@ -73,12 +76,37 @@ export function calculateHeatOutput(config: FarmConfig): number {
 }
 
 /**
- * Calculate electrical current in Amps
+ * The farm's whole load as one 220 V single-phase circuit, in amps. On a
+ * three-phase supply this is the sum of the three line currents, not what any
+ * one conductor carries: see `calculateSupply` for that.
  */
 export function calculateCurrent(config: FarmConfig): number {
   const powerKw = calculateTotalPower(config);
   const powerWatts = powerKw * 1000;
-  return powerWatts / VOLTAGE;
+  return powerWatts / PHASE_VOLTAGE;
+}
+
+export interface ElectricalSupply {
+  /** 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1 */
+  phases: 1 | 3;
+  /** Amps in each line conductor: what cables and the main breaker are sized for */
+  lineCurrentAmps: number;
+}
+
+/**
+ * How the farm is fed, and the current each line carries.
+ *
+ * The phase count follows the transformer the engine selects: farms under
+ * 15 kVA run on the existing single-phase service, the table is single-phase
+ * up to 50 kVA and three-phase from 75 kVA. Miners sit between a line and
+ * neutral at 220 V either way, so a balanced three-phase farm at unity power
+ * factor draws P / (3 × 220 V) per line, a third of the single-phase figure.
+ */
+export function calculateSupply(config: FarmConfig): ElectricalSupply {
+  const singlePhaseAmps = calculateCurrent(config);
+  const transformer = autoSelectTransformer(calculateTransformerKva(config));
+  const phases = transformer?.model.phase === 3 ? 3 : 1;
+  return { phases, lineCurrentAmps: singlePhaseAmps / phases };
 }
 
 /**
@@ -407,6 +435,7 @@ export function calculateFarmMetrics(config: FarmConfig): FarmMetrics {
   const monthlyKwh = calculateMonthlyKwh(config);
   const heatOutputBtuPerHour = calculateHeatOutput(config);
   const electricalCurrentAmps = calculateCurrent(config);
+  const supply = calculateSupply(config);
   const transformerKva = calculateTransformerKva(config);
   const transformerCost = calculateTransformerCost(transformerKva);
   const cableCost = calculateCableCost(config);
@@ -450,6 +479,8 @@ export function calculateFarmMetrics(config: FarmConfig): FarmMetrics {
     monthlyKwh,
     heatOutputBtuPerHour,
     electricalCurrentAmps,
+    electricalPhases: supply.phases,
+    lineCurrentAmps: supply.lineCurrentAmps,
     transformerKva,
     transformerCost,
     cableCost,

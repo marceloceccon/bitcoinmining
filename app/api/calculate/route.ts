@@ -191,7 +191,9 @@ type FarmMetricsResponse = {
   /** Total heat output (BTU/h) */
   heatOutputBtuPerHour: number;
   /** Total electrical current draw (A) */
-  electricalCurrentAmps: number;
+  electricalCurrentAmps: number; // The whole load as one 220 V single-phase circuit (A). On a three-phase supply this is the sum of the three line currents; size conductors from lineCurrentAmps.
+  electricalPhases: number; // Phases of the supply: 3 when the selected transformer is three-phase (75 kVA and up), otherwise 1
+  lineCurrentAmps: number; // Current in each line conductor (A), at 220 V line to neutral (380 V between lines on three phases), balanced load, unity power factor
   /** Required transformer capacity (kVA) */
   transformerKva: number;
   /** Transformer purchase cost (USD) */

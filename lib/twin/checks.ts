@@ -115,15 +115,6 @@ export function siteFindings(config: FarmConfig, layout: Omit<SiteLayout, 'findi
       });
     }
   }
-  if (flows.ampsPerLine !== null && layout.transformers.length > 0) {
-    findings.push({
-      id: 'three-phase-current',
-      severity: 'info',
-      title: `${formatNumber(flows.ampsPerLine)} A per line on three phases`,
-      detail: `The calculator's ${formatNumber(flows.ampsSinglePhase)} A puts the whole farm on one 220 V single-phase circuit. Its ${layout.transformers.length > 1 ? `${layout.transformers.length} × ` : ''}${formatNumber(layout.transformers[0].kva, Number.isInteger(layout.transformers[0].kva) ? 0 : 1)} kVA transformer is three-phase: on a 380/220 V supply each line carries a third of that.`,
-      keys: layout.transformers.map((transformer) => transformer.key),
-    });
-  }
   const immersion = farm.filter(({ miner }) => miner.cooling === 'immersion').map(({ miner }) => miner.name);
   if (immersion.length > 0) {
     findings.push({
