@@ -1,14 +1,39 @@
 /**
- * Geometry for the full-screen farm's detailed look, built in code. The
- * outline of each object is the sourced envelope the layout already uses
- * (container, miner); what is added inside that outline (corrugation, frame
- * members, fans, a power supply) follows the form of the real thing and is a
- * drawing convention, not a measured part.
+ * Geometry for the twin's detailed shapes, built in code. The outline of each
+ * object is the sourced envelope the layout already uses (container, miner);
+ * what is added inside that outline (corrugation, frame members, fans, a power
+ * supply) follows the form of the real thing and is a drawing convention, not
+ * a measured part.
+ *
+ * A model is a geometry in material groups, with the role of each group
+ * (`finish.ts` turns a role into a surface: painted steel under the sky, or
+ * one of the page's flat colours on the homepage).
  */
 import { BufferGeometry, Float32BufferAttribute } from "three";
+import type { Role } from "./finish";
 
-type P3 = [number, number, number];
-type Rgb = [number, number, number];
+export type P3 = [number, number, number];
+export type Rgb = [number, number, number];
+
+/** A geometry and what each of its material groups is made of */
+export interface Model {
+  geometry: BufferGeometry;
+  roles: Role[];
+}
+
+/** Moves a point of a part into the frame of the thing it belongs to. Rotations and shifts only. */
+export type Frame = (point: P3) => P3;
+
+/** Turn about the vertical axis, then shift: a part's own +z ends up pointing along (sin, 0, cos). */
+export const turned = (yaw: number, at: P3 = [0, 0, 0]): Frame => {
+  const cos = Math.cos(yaw);
+  const sin = Math.sin(yaw);
+  return ([x, y, z]) => [at[0] + x * cos + z * sin, at[1] + y, at[2] - x * sin + z * cos];
+};
+/** Lays a part built along +y down along +z, or along +x, then shifts it. */
+export const alongZ = (at: P3 = [0, 0, 0]): Frame => ([x, y, z]) => [at[0] + x, at[1] - z, at[2] + y];
+export const alongX = (at: P3 = [0, 0, 0]): Frame => ([x, y, z]) => [at[0] + y, at[1] - x, at[2] + z];
+export const moved = (at: P3): Frame => ([x, y, z]) => [at[0] + x, at[1] + y, at[2] + z];
 
 /** sRGB hex to linear RGB, as vertex colours want it */
 export function rgb(hex: string): Rgb {
@@ -20,31 +45,96 @@ export function rgb(hex: string): Rgb {
   return [linear((value >> 16) & 255), linear((value >> 8) & 255), linear(value & 255)];
 }
 
-const shade = (color: Rgb, factor: number): Rgb => [color[0] * factor, color[1] * factor, color[2] * factor];
+export const shade = (color: Rgb, factor: number): Rgb => [color[0] * factor, color[1] * factor, color[2] * factor];
 
-/** Collects flat-shaded triangles with a colour per vertex, in material groups. */
-class Builder {
-  private groups: { positions: number[]; colors: number[] }[] = [];
+/**
+ * Collects triangles with a colour per vertex, in material groups. Faces are
+ * flat-shaded unless they are given normals of their own (round parts).
+ */
+export class Builder {
+  private groups: { positions: number[]; colors: number[]; normals: (P3 | null)[] }[] = [];
+  private frames: Frame[] = [];
 
   private group(index: number) {
-    while (this.groups.length <= index) this.groups.push({ positions: [], colors: [] });
+    while (this.groups.length <= index) this.groups.push({ positions: [], colors: [], normals: [] });
     return this.groups[index];
   }
 
-  /** A quad a→b→c→d, counter-clockwise seen from its front. */
-  quad(a: P3, b: P3, c: P3, d: P3, color: Rgb | [Rgb, Rgb, Rgb, Rgb], material = 0) {
+  /** Where a point of the part being drawn goes: through every frame it is inside, innermost first. */
+  private place(point: P3): P3 {
+    let out = point;
+    for (let i = this.frames.length - 1; i >= 0; i -= 1) out = this.frames[i](out);
+    return out;
+  }
+
+  private direction(normal: P3): P3 {
+    const origin = this.place([0, 0, 0]);
+    const tip = this.place(normal);
+    return [tip[0] - origin[0], tip[1] - origin[1], tip[2] - origin[2]];
+  }
+
+  /** Draws a part in a frame of its own: built where it is easy to describe, placed where it belongs. */
+  within(frame: Frame, draw: () => void) {
+    this.frames.push(frame);
+    draw();
+    this.frames.pop();
+  }
+
+  /** A quad a→b→c→d, counter-clockwise seen from its front. `normals` rounds it: one per corner. */
+  quad(a: P3, b: P3, c: P3, d: P3, color: Rgb | [Rgb, Rgb, Rgb, Rgb], material = 0, normals?: [P3, P3, P3, P3]) {
     const target = this.group(material);
     const colors = (Array.isArray(color[0]) ? color : [color, color, color, color]) as [Rgb, Rgb, Rgb, Rgb];
+    const moving = this.frames.length > 0;
+    const corners = moving ? [a, b, c, d].map((point) => this.place(point)) : [a, b, c, d];
     for (const index of [0, 1, 2, 0, 2, 3]) {
-      target.positions.push(...[a, b, c, d][index]);
+      target.positions.push(...corners[index]);
       target.colors.push(...colors[index]);
+      target.normals.push(normals ? (moving ? this.direction(normals[index]) : normals[index]) : null);
     }
   }
 
   tri(a: P3, b: P3, c: P3, color: Rgb, material = 0) {
     const target = this.group(material);
-    target.positions.push(...a, ...b, ...c);
-    target.colors.push(...color, ...color, ...color);
+    const moving = this.frames.length > 0;
+    for (const point of [a, b, c]) {
+      target.positions.push(...(moving ? this.place(point) : point));
+      target.colors.push(...color);
+      target.normals.push(null);
+    }
+  }
+
+  /**
+   * A round bar standing on `base`, along +y: a pole, a pipe stub, a bushing.
+   * `top` and `bottom` close its ends. Its sides are smooth-shaded.
+   */
+  cyl(base: P3, radius: number, height: number, sides: number, color: Rgb, material = 0, options: { topRadius?: number; top?: boolean; bottom?: boolean; inward?: boolean } = {}) {
+    const { topRadius = radius, top = true, bottom = false, inward = false } = options;
+    const slope = (radius - topRadius) / Math.max(height, 1e-6);
+    const at = (angle: number, r: number, y: number): P3 => [base[0] + Math.cos(angle) * r, base[1] + y, base[2] - Math.sin(angle) * r];
+    const sign = inward ? -1 : 1;
+    const normal = (angle: number): P3 => {
+      const length = Math.hypot(1, slope);
+      return [(sign * Math.cos(angle)) / length, (sign * slope) / length, (-sign * Math.sin(angle)) / length];
+    };
+    for (let i = 0; i < sides; i += 1) {
+      const a0 = (i / sides) * Math.PI * 2;
+      const a1 = ((i + 1) / sides) * Math.PI * 2;
+      if (inward) this.quad(at(a1, radius, 0), at(a0, radius, 0), at(a0, topRadius, height), at(a1, topRadius, height), color, material, [normal(a1), normal(a0), normal(a0), normal(a1)]);
+      else this.quad(at(a0, radius, 0), at(a1, radius, 0), at(a1, topRadius, height), at(a0, topRadius, height), color, material, [normal(a0), normal(a1), normal(a1), normal(a0)]);
+      if (top && topRadius > 0) this.tri([base[0], base[1] + height, base[2]], at(a0, topRadius, height), at(a1, topRadius, height), color, material);
+      if (bottom) this.tri([base[0], base[1], base[2]], at(a1, radius, 0), at(a0, radius, 0), shade(color, 0.72), material);
+    }
+  }
+
+  /** A flat ring facing +y, from `inner` to `outer`. */
+  ring(center: P3, inner: number, outer: number, sides: number, color: Rgb, material = 0) {
+    const at = (angle: number, r: number): P3 => [center[0] + Math.cos(angle) * r, center[1], center[2] - Math.sin(angle) * r];
+    for (let i = 0; i < sides; i += 1) {
+      const a0 = (i / sides) * Math.PI * 2;
+      const a1 = ((i + 1) / sides) * Math.PI * 2;
+      if (inner > 0) this.quad(at(a0, inner), at(a1, inner), at(a1, outer), at(a0, outer), color, material);
+      else this.tri(center, at(a0, outer), at(a1, outer), color, material);
+    }
   }
 
   /**
@@ -81,15 +171,21 @@ class Builder {
   build(): BufferGeometry {
     const positions: number[] = [];
     const colors: number[] = [];
+    const given: (P3 | null)[] = [];
     const geometry = new BufferGeometry();
     this.groups.forEach((group, index) => {
       geometry.addGroup(positions.length / 3, group.positions.length / 3, index);
-      positions.push(...group.positions);
-      colors.push(...group.colors);
+      for (const value of group.positions) positions.push(value);
+      for (const value of group.colors) colors.push(value);
+      for (const normal of group.normals) given.push(normal);
     });
     geometry.setAttribute("position", new Float32BufferAttribute(positions, 3));
     geometry.setAttribute("color", new Float32BufferAttribute(colors, 3));
     geometry.computeVertexNormals();
+    const normals = geometry.getAttribute("normal");
+    given.forEach((normal, index) => {
+      if (normal) normals.setXYZ(index, normal[0], normal[1], normal[2]);
+    });
     geometry.computeBoundingSphere();
     return geometry;
   }
@@ -162,6 +258,9 @@ export interface ContainerGeometry {
   /** Front wall and roof: the part a cutaway opens. Material groups: 0 painted steel, 1 what faces the inside */
   lid: BufferGeometry;
 }
+
+export const CONTAINER_BODY_ROLES: Role[] = ["shell", "strip", "lining"];
+export const CONTAINER_LID_ROLES: Role[] = ["shell", "lining"];
 
 const PAINT = rgb("#eef0ee");
 const PAINT_SHADE = rgb("#dfe2e0");
@@ -263,14 +362,19 @@ const STICKER = rgb("#8a9097");
 const SOCKET = rgb("#08090a");
 const LED = rgb("#52ff8a");
 
+export const AIR_MINER_ROLES: Role[] = ["miner", "minerFace", "led", "minerBlade"];
+
 /**
  * An air-cooled miner on its sourced envelope: an aluminium case for the hash
  * boards with a pair of axial fans at each end, and the power supply and
  * control board in a slab on top. Material groups: 0 bare aluminium, 1 dark
- * parts (fans, power supply), 2 the status light. Centred on the origin, x
- * across, y up; air leaves at +z.
+ * parts (fan frames, power supply), 2 the status light, 3 fan blades and
+ * hub stickers. Centred on the origin, x across, y up; air leaves at +z.
+ *
+ * `lean` keeps the outline and the fan ends and drops what only shows close
+ * up, for farms of thousands: about a quarter of the triangles.
  */
-export function airMinerGeometry({ width, height, length }: MinerShape): BufferGeometry {
+export function airMinerGeometry({ width, height, length }: MinerShape, lean = false): BufferGeometry {
   const b = new Builder();
   const hw = width / 2;
   const bottom = -height / 2;
@@ -289,7 +393,7 @@ export function airMinerGeometry({ width, height, length }: MinerShape): BufferG
 
   // Case, with a recessed band along each side where the boards' heat sinks sit
   b.box([0, caseMid, 0], [width - 2 * step, caseHeight, caseLength], ALUMINIUM);
-  for (const side of [-1, 1]) {
+  for (const side of lean ? [] : [-1, 1]) {
     b.quad(
       [side * hw, bottom + caseHeight * 0.14, side * (caseLength * 0.44)],
       [side * hw, bottom + caseHeight * 0.14, -side * (caseLength * 0.44)],
@@ -305,9 +409,11 @@ export function airMinerGeometry({ width, height, length }: MinerShape): BufferG
   const front = -length * 0.48 - step;
   const plate = (x0: number, x1: number, y0: number, y1: number, color: Rgb, material: number, z = front) =>
     b.quad([x1, supplyMid + y0, z], [x0, supplyMid + y0, z], [x0, supplyMid + y1, z], [x1, supplyMid + y1, z], color, material);
-  plate(-width * 0.44, width * 0.44, -supply * 0.38, supply * 0.38, PSU_PLATE, 1);
-  plate(-width * 0.36, -width * 0.14, -supply * 0.22, supply * 0.22, SOCKET, 1, front - step);
-  plate(width * 0.02, width * 0.16, -supply * 0.16, supply * 0.16, SOCKET, 1, front - step);
+  if (!lean) {
+    plate(-width * 0.44, width * 0.44, -supply * 0.38, supply * 0.38, PSU_PLATE, 1);
+    plate(-width * 0.36, -width * 0.14, -supply * 0.22, supply * 0.22, SOCKET, 1, front - step);
+    plate(width * 0.02, width * 0.16, -supply * 0.16, supply * 0.16, SOCKET, 1, front - step);
+  }
   plate(width * 0.26, width * 0.31, -supply * 0.09, supply * 0.09, LED, 2, front - step);
 
   // Fans: a square frame, a ring of swept blades, a hub. The hub's sticker is the outermost face, on the envelope.
@@ -317,17 +423,24 @@ export function airMinerGeometry({ width, height, length }: MinerShape): BufferG
     const face = end * (length / 2 - 3 * step);
     for (let i = 0; i < fans; i += 1) {
       const y = bottom + caseHeight / 2 + (i - (fans - 1) / 2) * frame;
-      b.box([0, y, z], [frame, frame, fanDepth], FAN_FRAME, 1);
       const axis = end === 1 ? "z+" : "z-";
+      if (lean) {
+        // One frame for the whole end, and a disc whose sectors alternate between blade and gap.
+        if (i === 0) b.box([0, caseMid, z], [frame, frame * fans, fanDepth], FAN_FRAME, 1);
+        b.disc([0, y, face + end * step], radius, axis, 14, (sector) => (sector % 2 === 0 ? BLADE : BLADE_DARK), 3);
+        b.disc([0, y, face + end * 3 * step], radius * 0.2, axis, 6, () => STICKER, 3);
+        continue;
+      }
+      b.box([0, y, z], [frame, frame, fanDepth], FAN_FRAME, 1);
       b.disc([0, y, face], radius, axis, 18, () => BLADE_DARK, 1);
       const blade = (Math.PI * 2) / 7;
       const at = (angle: number, r: number): P3 => [Math.cos(angle) * r * end, y + Math.sin(angle) * r, face + end * step];
       for (let k = 0; k < 7; k += 1) {
         const a = k * blade;
-        b.quad(at(a, radius * 0.34), at(a + blade * 0.34, radius * 0.96), at(a + blade * 1.02, radius * 0.96), at(a + blade * 0.62, radius * 0.34), BLADE, 1);
+        b.quad(at(a, radius * 0.34), at(a + blade * 0.34, radius * 0.96), at(a + blade * 1.02, radius * 0.96), at(a + blade * 0.62, radius * 0.34), BLADE, 3);
       }
       b.disc([0, y, face + end * 2 * step], radius * 0.36, axis, 12, () => HUB, 1);
-      b.disc([0, y, face + end * 3 * step], radius * 0.2, axis, 10, () => STICKER, 1);
+      b.disc([0, y, face + end * 3 * step], radius * 0.2, axis, 10, () => STICKER, 3);
     }
   }
   return b.build();

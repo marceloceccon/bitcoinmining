@@ -9,15 +9,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { useFrame, useThree } from "@react-three/fiber";
 import {
   BackSide,
-  BoxGeometry,
   BufferGeometry,
   Color,
   Float32BufferAttribute,
-  type InstancedMesh,
-  Matrix4,
+  type Matrix4,
   Mesh,
   MeshBasicMaterial,
-  MeshStandardMaterial,
   PlaneGeometry,
   PMREMGenerator,
   type PointLight,
@@ -28,20 +25,15 @@ import {
   Vector3,
   type WebGLRenderTarget,
 } from "three";
-import { minerSlotPosition } from "@/lib/twin/layout";
-import { CONTAINER, CONTAINER_FLOOR } from "@/lib/twin/physical";
-import type { FanUnit, HousingUnit, MinerGrid, Placed, SiteLayout, V3 } from "@/lib/twin/types";
+import type { HousingUnit, Placed, SiteLayout, V3 } from "@/lib/twin/types";
 import type { Skylight } from "../atmosphere";
-import { airMinerGeometry, containerGeometry, type ContainerGeometry } from "./models";
+import { useFinish } from "../shapes/finish";
+import SiteShapes, { useInstances } from "../shapes/SiteShapes";
 import { concreteSurface, contactShade, earthSurface, gravelSurface, type Surface } from "./textures";
 
-const M = new Matrix4();
 const Q = new Quaternion();
 const P = new Vector3();
 const S = new Vector3();
-const Y_AXIS = new Vector3(0, 1, 0);
-const ONE = new Vector3(1, 1, 1);
-const UNIT_BOX = new BoxGeometry(1, 1, 1);
 
 // ---- Light from the sky
 
@@ -284,24 +276,6 @@ function GravelPad({ center, size, thickness = 0.12 }: { center: V3; size: reado
 
 const FLAT = new PlaneGeometry(1, 1).rotateX(-Math.PI / 2);
 
-/** Writes one matrix per item into an instanced mesh. `write` must keep its identity between renders. */
-function useInstances<T>(items: T[], write: (item: T, matrix: Matrix4) => void) {
-  const ref = useRef<InstancedMesh>(null);
-  const invalidate = useThree((state) => state.invalidate);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    items.forEach((item, index) => {
-      write(item, M);
-      mesh.setMatrixAt(index, M);
-    });
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    invalidate();
-  }, [items, write, invalidate]);
-  return ref;
-}
-
 const footprintOf = (item: Placed, margin: number): [number, number] => {
   const turned = Math.abs(Math.sin(item.yaw)) > 0.5;
   return [(turned ? item.size[2] : item.size[0]) + margin, (turned ? item.size[0] : item.size[2]) + margin];
@@ -342,104 +316,7 @@ function ContactShade({ items, strength = 0.5 }: { items: Placed[]; strength?: n
   return <instancedMesh key={items.length} ref={ref} args={[FLAT, material, items.length]} renderOrder={1} />;
 }
 
-// ---- Containers
-
-let containerParts: ContainerGeometry | null = null;
-const containerShape = () => (containerParts ??= containerGeometry({ length: CONTAINER.length, width: CONTAINER.width, height: CONTAINER.height, floor: CONTAINER_FLOOR }));
-
-/** How much of the sky's light reaches what stands inside a closed container. */
-const ENCLOSED = 0.1;
-/** What is left of the front wall and roof when they are cut away: a trace, so the box still reads as a box. */
-const GHOST = 0.07;
-
-interface ContainersProps {
-  units: HousingUnit[];
-  /** Open the front wall and the roof, to show what stands inside */
-  cutaway: boolean;
-  /** Change at once instead of fading (held frames) */
-  still: boolean;
-}
-
-/** White-painted 20 ft containers. The front wall and roof fade to a trace when cut away, and stop casting shadow. */
-function Containers({ units, cutaway, still }: ContainersProps) {
-  const parts = containerShape();
-  const invalidate = useThree((state) => state.invalidate);
-  const materials = useMemo(() => {
-    const paint = new MeshStandardMaterial({ vertexColors: true, roughness: 0.56, metalness: 0.05 });
-    const strip = new MeshStandardMaterial({ color: "#1a1a1a", emissive: "#fff1d6", emissiveIntensity: 3, roughness: 0.6 });
-    const lining = new MeshStandardMaterial({ vertexColors: true, roughness: 0.74, metalness: 0.03 });
-    const lidPaint = paint.clone();
-    const lidLining = lining.clone();
-    return { body: [paint, strip, lining], lid: [lidPaint, lidLining], all: [paint, strip, lining, lidPaint, lidLining] };
-  }, []);
-  useEffect(() => () => materials.all.forEach((material) => material.dispose()), [materials]);
-  const level = useRef(cutaway ? 0 : 1);
-  const apply = useCallback(
-    (closed: number) => {
-      const opacity = GHOST + (1 - GHOST) * closed;
-      const open = closed < 0.995;
-      for (const material of materials.lid) {
-        if (material.transparent !== open) {
-          material.transparent = open;
-          material.depthWrite = !open;
-          material.needsUpdate = true;
-        }
-        material.opacity = opacity;
-      }
-      // With the lid off, daylight falls in; with it on, only what comes through the louvres does.
-      const sky = ENCLOSED + (1 - ENCLOSED) * (1 - closed);
-      materials.body[2].envMapIntensity = sky;
-      materials.lid[1].envMapIntensity = sky;
-    },
-    [materials],
-  );
-  useLayoutEffect(() => {
-    if (still) level.current = cutaway ? 0 : 1;
-    apply(level.current);
-    invalidate();
-  }, [cutaway, still, units, apply, invalidate]);
-  useFrame((_, delta) => {
-    const wanted = cutaway ? 0 : 1;
-    if (level.current === wanted) return;
-    const next = level.current + (wanted - level.current) * Math.min(1, delta * 7);
-    level.current = Math.abs(next - wanted) < 0.004 ? wanted : next;
-    apply(level.current);
-    invalidate();
-  });
-  const place = useCallback((unit: HousingUnit, matrix: Matrix4) => {
-    matrix.compose(P.set(unit.center[0], 0, unit.center[2]), Q.identity(), ONE);
-  }, []);
-  const body = useInstances(units, place);
-  const lid = useInstances(units, place);
-  if (units.length === 0) return null;
-  return (
-    <>
-      <instancedMesh key={`body-${units.length}`} ref={body} args={[parts.body, materials.body, units.length]} castShadow receiveShadow />
-      {/* A wall that has been cut away casts no shadow, from the moment it starts to fade */}
-      <instancedMesh key={`lid-${units.length}`} ref={lid} args={[parts.lid, materials.lid, units.length]} castShadow={!cutaway} receiveShadow renderOrder={3} />
-    </>
-  );
-}
-
-/** The dark box behind each wall fan: on a closed wall a rotor needs an opening behind it to read as a fan. */
-function FanBoxes({ fans }: { fans: FanUnit[] }) {
-  const place = useCallback((fan: FanUnit, matrix: Matrix4) => {
-    const [width, height, depth] = fan.size;
-    const back = depth * 0.3;
-    matrix.compose(
-      P.set(fan.center[0] - Math.sin(fan.yaw) * back, fan.center[1], fan.center[2] - Math.cos(fan.yaw) * back),
-      Q.setFromAxisAngle(Y_AXIS, fan.yaw),
-      S.set(width - 0.03, height - 0.03, depth * 0.36),
-    );
-  }, []);
-  const ref = useInstances(fans, place);
-  if (fans.length === 0) return null;
-  return (
-    <instancedMesh key={fans.length} ref={ref} args={[UNIT_BOX, undefined, fans.length]}>
-      <meshStandardMaterial color="#0d0f11" roughness={0.9} metalness={0.1} />
-    </instancedMesh>
-  );
-}
+// ---- Inside the containers
 
 /** Strength of the lamp under a container's roof, candela */
 const LAMP_CANDELA = 11;
@@ -473,102 +350,10 @@ function InteriorLamp({ unit, on, still }: { unit: HousingUnit; on: boolean; sti
   return <pointLight ref={lamp} position={[unit.center[0], unit.size[1] - 0.32, unit.center[2]]} intensity={0} distance={9} decay={2} color="#ffe9c8" />;
 }
 
-// ---- Miners
-
-const minerShapes = new Map<string, BufferGeometry>();
-const sizeKey = (grid: MinerGrid) => `${grid.dims.width}|${grid.dims.height}|${grid.dims.length}`;
-
-function MinerBatch({ grids, materials, visible }: { grids: MinerGrid[]; materials: MeshStandardMaterial[]; visible: boolean }) {
-  const key = sizeKey(grids[0]);
-  const geometry = useMemo(() => {
-    let shape = minerShapes.get(key);
-    if (!shape) {
-      const [width, height, length] = key.split("|").map(Number);
-      shape = airMinerGeometry({ width, height, length });
-      minerShapes.set(key, shape);
-    }
-    return shape;
-  }, [key]);
-  const count = grids.reduce((total, grid) => total + grid.count, 0);
-  const ref = useRef<InstancedMesh>(null);
-  const invalidate = useThree((state) => state.invalidate);
-  useLayoutEffect(() => {
-    const mesh = ref.current;
-    if (!mesh) return;
-    let index = 0;
-    for (const grid of grids) {
-      Q.setFromAxisAngle(Y_AXIS, grid.yaw);
-      for (let slot = 0; slot < grid.count; slot += 1) {
-        const [x, y, z] = minerSlotPosition(grid, slot);
-        mesh.setMatrixAt(index, M.compose(P.set(x, y, z), Q, ONE));
-        index += 1;
-      }
-    }
-    mesh.instanceMatrix.needsUpdate = true;
-    mesh.computeBoundingSphere();
-    invalidate();
-  }, [grids, invalidate]);
-  if (count === 0) return null;
-  return <instancedMesh key={count} ref={ref} args={[geometry, materials, count]} visible={visible} castShadow receiveShadow />;
-}
-
-interface AirMinersProps {
-  grids: MinerGrid[];
-  /** Hidden behind closed walls: nothing is drawn */
-  visible: boolean;
-  /** 0 to 1: how much of the sky's light reaches them */
-  sky: number;
-}
-
-/** Air-cooled miners with their fans and power supplies, one batch per size. */
-function AirMiners({ grids, visible, sky }: AirMinersProps) {
-  const invalidate = useThree((state) => state.invalidate);
-  const materials = useMemo(
-    () => [
-      new MeshStandardMaterial({ vertexColors: true, metalness: 0.78, roughness: 0.42 }),
-      new MeshStandardMaterial({ vertexColors: true, metalness: 0.2, roughness: 0.62 }),
-      new MeshStandardMaterial({ color: "#04140a", emissive: "#3dff7c", emissiveIntensity: 2.4, roughness: 0.5 }),
-    ],
-    [],
-  );
-  useEffect(() => () => materials.forEach((material) => material.dispose()), [materials]);
-  useEffect(() => {
-    for (const material of materials) material.envMapIntensity = sky;
-    invalidate();
-  }, [materials, sky, invalidate]);
-  const batches = useMemo(() => {
-    const bySize = new Map<string, MinerGrid[]>();
-    for (const grid of grids) {
-      if (grid.count <= 0) continue;
-      bySize.set(sizeKey(grid), [...(bySize.get(sizeKey(grid)) ?? []), grid]);
-    }
-    return [...bySize.entries()];
-  }, [grids]);
-  return (
-    <>
-      {batches.map(([key, batch]) => (
-        <MinerBatch key={key} grids={batch} materials={materials} visible={visible} />
-      ))}
-    </>
-  );
-}
-
 // ---- The detailed site
 
-/** Reports whether the camera stands inside one of the containers. */
-function useCameraInside(units: HousingUnit[]): boolean {
-  const [inside, setInside] = useState(false);
-  const last = useRef(false);
-  useFrame(({ camera }) => {
-    const { x, y, z } = camera.position;
-    const now = units.some((unit) => Math.abs(x - unit.center[0]) < unit.size[0] / 2 && Math.abs(z - unit.center[2]) < unit.size[2] / 2 && y < unit.size[1]);
-    if (now !== last.current) {
-      last.current = now;
-      setInside(now);
-    }
-  });
-  return inside;
-}
+/** What is left of the front wall and roof when they are cut away: a trace, so the box still reads as a box. */
+const GHOST = 0.07;
 
 export interface RealSiteProps {
   layout: SiteLayout;
@@ -579,37 +364,28 @@ export interface RealSiteProps {
 }
 
 /**
- * What the detailed look draws in place of the flat scene's pad, container
- * shells and air-cooled miners. SiteScene, told `detail="real"`, leaves those
- * out and draws the rest.
+ * The full-screen farm's detailed look: the site's objects as painted steel
+ * and bare aluminium under the sky, on a gravel pad. SiteScene, told
+ * `detail="real"`, leaves the objects and the pad out and draws the rest.
  */
 export function RealSite({ layout, cutaway, still }: RealSiteProps) {
   const { fence } = layout;
+  const finish = useFinish("sky");
   const parts = useMemo(() => {
     const containers = layout.housing.filter((unit) => unit.kind === "container");
-    const keys = new Set(containers.map((unit) => unit.key));
     const standing: Placed[] = [...containers, ...layout.dryCoolers, ...layout.transformers.filter((unit) => unit.mount === "pad"), ...layout.panels, layout.scaleFigure];
     if (layout.switchboard && layout.switchboard.key !== "service-panel") standing.push(layout.switchboard);
-    return {
-      containers,
-      standing,
-      grids: layout.housing.flatMap((unit) => unit.grids).filter((grid) => !grid.overflow && grid.cooling === "air"),
-      wallFans: layout.fans.filter((fan) => fan.fits && fan.housingKey !== null && keys.has(fan.housingKey)),
-    };
+    return { containers, standing };
   }, [layout]);
-  const inside = useCameraInside(parts.containers);
-  const enclosed = parts.containers.length > 0;
-  // Behind closed walls nothing shows, so nothing is drawn.
-  const seen = !enclosed || cutaway || inside;
+  // Whether anyone can see into the containers: the lamp inside burns only then.
+  const [seen, setSeen] = useState(false);
   return (
     <>
       <GravelPad center={fence.center} size={[fence.size[0], fence.size[2]]} />
       <Aprons items={parts.containers} />
       <ContactShade items={parts.standing} />
-      <Containers units={parts.containers} cutaway={cutaway} still={still} />
-      <FanBoxes fans={parts.wallFans} />
-      <AirMiners grids={parts.grids} visible={seen} sky={enclosed && !cutaway ? ENCLOSED : 1} />
-      {enclosed && <InteriorLamp unit={parts.containers[0]} on={cutaway || inside} still={still} />}
+      <SiteShapes layout={layout} finish={finish} cutaway={cutaway} ghost={GHOST} still={still} onSeen={setSeen} />
+      {parts.containers.length > 0 && <InteriorLamp unit={parts.containers[0]} on={seen} still={still} />}
     </>
   );
 }

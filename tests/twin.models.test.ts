@@ -6,7 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { Box3, type BufferGeometry } from 'three';
-import { airMinerGeometry, containerGeometry } from '@/components/twin/real/models';
+import { airMinerGeometry, containerGeometry } from '@/components/twin/shapes/models';
 import { skylight } from '@/components/twin/atmosphere';
 import { MINER_DIMENSION_ROWS } from '@/lib/minerDimensions';
 import { CONTAINER, CONTAINER_FLOOR } from '@/lib/twin/physical';
