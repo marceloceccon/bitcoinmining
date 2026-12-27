@@ -163,8 +163,12 @@ describe('named camera positions', () => {
     const [unit] = layout.housing;
     const view = presetView(layout, 'inside', 16 / 9, 32);
     expect(Math.abs(view.position[0] - unit.center[0])).toBeLessThan(unit.size[0] / 2);
-    expect(view.position[2]).toBeCloseTo(unit.center[2], 6);
     expect(view.position[1]).toBeCloseTo(CONTAINER_FLOOR + 1.6, 6);
+    // In the walkway, clear of both shelf walls, looking at the front one
+    expect(unit.aisle).toBeGreaterThan(0.6);
+    expect(Math.abs(view.position[2] - unit.center[2])).toBeLessThan(unit.aisle! / 2 - 0.1);
+    expect(view.target[2]).toBeCloseTo(unit.center[2] + unit.aisle! / 2, 6);
+    expect(Math.abs(view.target[0] - unit.center[0])).toBeLessThan(unit.size[0] / 2);
   });
 
   it('"inside" on a rack farm looks at the miners that are there, from the cold side', () => {

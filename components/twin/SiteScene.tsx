@@ -446,6 +446,9 @@ function LabelTracker({ labels, host, still }: { labels: Label[]; host: RefObjec
 
 // ---- The scene
 
+/** In the detailed look moving air is drawn this many times longer than wide: a streak along the flow, not a dot */
+const AIR_STREAK = 3.4;
+
 const OPAQUE_ROLES: BoxRole[] = ["floor", "shelf", "slat", "fanFrame", "cooler", "coolerCoil", "transformer", "fin", "cabinet", "concrete", "steel", "fencePost"];
 
 function roleColor(role: BoxRole, palette: Palette): string {
@@ -642,7 +645,7 @@ export default function SiteScene({ layout, model: given, palette, still = false
       <Boxes boxes={marked.boxes} colors={palette.warn} warn={palette.warn} opacity={0.16} renderOrder={5} receive={false} />
       <Segments positions={marked.edges} color={palette.warn} renderOrder={6} />
 
-      <Particles emitters={model.emitters} palette={palette} budget={particleBudget} still={still} coinRate={coinRate} sizeScale={Math.min(5, Math.max(1, span / 45))} glow={glow} strength={real ? 0.7 : 1} />
+      <Particles emitters={model.emitters} palette={palette} budget={particleBudget} still={still} coinRate={coinRate} sizeScale={Math.min(5, Math.max(1, span / 45))} glow={glow} strength={real ? 0.7 : 1} streak={real ? AIR_STREAK : 1} />
 
       {labelHost && <LabelTracker labels={model.labels} host={labelHost} still={still} />}
     </group>

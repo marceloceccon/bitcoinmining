@@ -27,6 +27,8 @@ uniform float uSizeScale;
 uniform float uCoin;
 uniform float uAir;
 uniform float uRuns;
+uniform float uStreak;
+uniform float uAspect;
 uniform vec3 uColors[7];
 uniform float uSizes[7];
 attribute vec3 aTravel;
@@ -34,6 +36,7 @@ attribute vec3 aSpread;
 attribute vec4 aMisc; // phase, lifetimes per second, kind, seed
 varying vec3 vColor;
 varying float vAlpha;
+varying vec3 vStreak; // direction on screen (x, y) and how many times longer than wide
 
 void main() {
   int kind = int(aMisc.z + 0.5);
@@ -56,15 +59,33 @@ void main() {
   float vary = kind < 3 ? 0.6 + 0.9 * fract(aMisc.w * 7.31) : 1.0;
   // Capped, so a particle next to the camera (inside a container) stays a mote and not a disc.
   gl_PointSize = clamp(uSizes[kind] * vary * uSizeScale * uHeight * 0.5 * projectionMatrix[1][1] / -mv.z, 1.5, uHeight * 0.011);
+  vStreak = vec3(1.0, 0.0, 1.0);
+  if (uStreak > 1.0 && kind < 3) {
+    // Moving air drawn as a short streak along its path on screen; one that comes straight at the eye stays a dot.
+    vec3 velocity = aTravel + aSpread;
+    if (kind == 1) velocity.y += 3.2 * t;
+    vec4 ahead = projectionMatrix * modelViewMatrix * vec4(p + normalize(velocity) * 0.1, 1.0);
+    vec2 step = (ahead.xy / ahead.w - gl_Position.xy / gl_Position.w) * vec2(uAspect, 1.0);
+    float across = length(step) / (0.1 * projectionMatrix[1][1] / -mv.z);
+    float stretch = 1.0 + (uStreak - 1.0) * clamp(across, 0.0, 1.0);
+    vStreak = vec3(length(step) > 1e-6 ? normalize(step) : vec2(1.0, 0.0), stretch);
+    vAlpha = alpha * 0.85;
+    gl_PointSize = clamp(gl_PointSize * stretch, 1.5, uHeight * 0.011 * stretch);
+  }
 }
 `;
 
 const FRAGMENT = /* glsl */ `
 varying vec3 vColor;
 varying float vAlpha;
+varying vec3 vStreak;
 
 void main() {
   float d = length(gl_PointCoord - 0.5);
+  if (vStreak.z > 1.0) {
+    vec2 c = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y);
+    d = length(vec2(dot(c, vStreak.xy), dot(c, vec2(-vStreak.y, vStreak.x)) * vStreak.z));
+  }
   float a = smoothstep(0.5, 0.18, d) * vAlpha;
   if (a < 0.01) discard;
   gl_FragColor = vec4(vColor, a);
@@ -133,15 +154,17 @@ interface ParticlesProps {
   glow: boolean;
   /** 0 to 1: how strongly air and coins show against the scene. The detailed look turns them down, so they read as air and not as confetti. */
   strength?: number;
+  /** How many times longer than wide moving air is drawn. 1 (the default) draws dots; more draws streaks along the flow. */
+  streak?: number;
 }
 
 /**
- * Every moving dot in the scene in one draw call: air into and out of the
+ * Every moving dot or streak in the scene in one draw call: air into and out of the
  * housing, air off the dry coolers, bitcoin mined, and the pulses on cables
  * and pipes. Positions are computed in the vertex shader from a start point, a
  * travel vector and a rate, so nothing is updated per particle on the CPU.
  */
-export default function Particles({ emitters, palette, budget, still, coinRate, sizeScale, glow, strength = 1 }: ParticlesProps) {
+export default function Particles({ emitters, palette, budget, still, coinRate, sizeScale, glow, strength = 1, streak = 1 }: ParticlesProps) {
   const invalidate = useThree((state) => state.invalidate);
   const time = useRef(2);
   const buffer = useRef(new Vector2());
@@ -160,6 +183,8 @@ export default function Particles({ emitters, palette, budget, still, coinRate, 
           uCoin: { value: 1 },
           uAir: { value: 1 },
           uRuns: { value: 1 },
+          uStreak: { value: 1 },
+          uAspect: { value: 1 },
           uColors: { value: KINDS.map(() => new Color()) },
           uSizes: { value: SIZES },
         },
@@ -176,14 +201,16 @@ export default function Particles({ emitters, palette, budget, still, coinRate, 
     uniforms.uRuns.value = palette.runOpacity;
     uniforms.uCoin.value = coinRate;
     uniforms.uSizeScale.value = sizeScale;
+    uniforms.uStreak.value = streak;
     material.blending = glow ? AdditiveBlending : NormalBlending;
     invalidate();
-  }, [material, palette, coinRate, sizeScale, glow, strength, invalidate]);
+  }, [material, palette, coinRate, sizeScale, glow, strength, streak, invalidate]);
 
   useFrame((state, delta) => {
     if (!still) time.current += Math.min(delta, 0.1);
     material.uniforms.uTime.value = time.current;
     material.uniforms.uHeight.value = state.gl.getDrawingBufferSize(buffer.current).y;
+    material.uniforms.uAspect.value = buffer.current.x / Math.max(1, buffer.current.y);
   });
 
   return <points geometry={geometry} material={material} frustumCulled={false} renderOrder={4} />;
