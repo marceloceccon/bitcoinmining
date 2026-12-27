@@ -763,11 +763,11 @@ First-party and external traffic use separate buckets. Over the limit the respon
 
 ### Not Modeled
 - **Difficulty adjustment mechanics** — Real Bitcoin difficulty adjusts every 2,016 blocks based on actual block times. The forecast uses smooth exponential hashrate growth instead, and blocks per month stay at 4,383.
-- **Fee dynamics** — Fees per block are held at today's average (or the user's value) for the whole forecast.
+- **Fee dynamics** — Fees per block are held at today's average (or the user's value) for the whole forecast. Real fees swing with demand for block space and have spiked around halvings; a forecast that crosses a halving carries the same fee income on both sides of it.
 - **Per-model degradation curves** — The forecast applies one annual rate to the whole fleet (`asicDegradationPercent`). The catalog's `degradation_year1/2/3plus` fields are not such curves: every row carries the same unsourced placeholder (2, 5 and 8 %), and no calculation reads them. They are deprecated and stay in the catalog and the API only so existing clients keep working.
 - **Battery storage** — Solar + battery could shift more consumption off-grid. The solar model assumes net metering: the surplus is exported by day and credited at the injection rate.
 - **Seasonal temperature variation** — The climate model uses annual max temperature. A monthly temperature profile would more accurately size cooling.
-- **Three-phase power distribution** — All current calculations assume single-phase 220V.
+- **Voltage and phase balance** — The supply is fixed at 220 V line to neutral (380 V between lines on three phases). The current per line assumes a balanced load at unity power factor; other voltages (208/120 V, 415/240 V, 480/277 V) are not selectable.
 - **Miner-specific noise levels** — A flat 75 dB is used regardless of model.
 - **Shipping and logistics** — Hardware costs are FOB; freight to site is not included.
 - **Land cost** — Not included in CAPEX.
@@ -777,6 +777,8 @@ First-party and external traffic use separate buckets. Over the limit the respon
 
 ### Simplifications
 - BTC price follows a deterministic user-chosen scenario (no volatility modeling).
+- Network hashrate growth compounds from the first month at one annual rate (`market_hashrate × (1 + g)^(month / 12)`). There is no ramp, no saturation and no response to price: a high rate held for six years multiplies the network many times over, which is why the default is clamped to 0–60% and long horizons should be compared at more than one rate.
+- When live market data cannot be fetched, the calculators fall back to a fixed snapshot in `lib/networkData.ts` (price, hashrate, tip height and fees as of 2026-10-03). Results then carry `isLive: false` and name the snapshot, but the snapshot itself ages until someone updates it; the further from that date, the further month-1 revenue is from today's.
 - Flat monthly maintenance as % of CAPEX (no escalation); only electricity inflates.
 - Electricity uptime is 100% (uptime% only affects hashrate, not power consumption).
 - No working capital or financing costs.
@@ -870,6 +872,10 @@ The engine fixes how many units go in a container (250) and how its shelving bay
 
 Cable and pipe thickness, the speed of the pulses on them, particle size, the route of cables between yard and housing, the fence and the utility poles are drawn for legibility. The engine sizes none of them.
 
+### Not measured
+
+Frame rate on real graphics hardware. The environment this was built and tested in renders WebGL in software, so what is asserted is the cost of a frame (draw calls and triangles, in `e2e/twin.spec.ts`) and that the paths reserved for hardware run. Frames per second on a desktop or phone GPU have not been measured.
+
 ---
 
-*This document reflects the calculation engine as of October 2026. Formulas are implemented in `lib/calculations.ts`, `lib/cooling.ts`, `lib/bitcoin.ts`, `lib/unitEconomics.ts`, `lib/networkData.ts` and `lib/forecasting.ts`.*
+*This document reflects the calculation engine as of December 2026. Formulas are implemented in `lib/calculations.ts`, `lib/racking.ts`, `lib/cooling.ts`, `lib/bitcoin.ts`, `lib/unitEconomics.ts`, `lib/networkData.ts` and `lib/forecasting.ts`.*
