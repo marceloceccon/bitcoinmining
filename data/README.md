@@ -36,6 +36,14 @@ Every row carries the original fields (`id`, `name`, `manufacturer`, `algorithm`
 5. Set every touched row's `price_as_of`, update `updates.json` (`lastUpdated` + a note), and run `pnpm test` — including `tests/presets.test.ts`, which checks that every preset is still profitable at $0.05/kWh at the snapshot market. Re-capture golden fixtures (`pnpm test:golden:update`) and explain the deltas in the PR.
 
 
+## Dry coolers
+
+The table has no maker's sheet on file. One value in it is derived, not copied:
+
+- `D4-267-6X800` → `air_flow_m3h: 130154`. The row listed 13,054 m³/h, a tenth of its six-fan siblings (124,786 and 119,924). In this series the lowest-capacity coil of every fan count moves the same air per fan: 21,693 m³/h in the 4-fan unit, 21,692 in the 8-fan, 21,694 in the 10-fan and 21,693 in the 12-fan. Six fans at that rate is 130,150 to 130,163 m³/h, and 130,154 is the figure in that range that loses one digit to become 13,054. Replace it with the maker's number when a sheet turns up.
+
+`tests/cooling.test.ts` keeps every D4 row between 19,000 and 22,000 m³/h per fan, so a slipped digit in this column fails the suite.
+
 ## Physical dimensions (3D twin)
 
 `minerDimensions.json` and `siteEquipment.json` feed the to-scale model in `lib/twin/` and nothing else: no price, yield or sizing figure reads them (ARCHITECTURE.md, section 23).
