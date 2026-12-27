@@ -313,34 +313,34 @@ test.describe('with a graphics card', () => {
       expect(errors).toEqual([]);
     });
 
-    test('/farm in the detailed look keeps each preset inside its frame budget', async ({ page }, testInfo) => {
-      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
-      test.setTimeout(240_000);
-      const errors = collectErrors(page);
-      await asGraphicsCard(page);
-      await page.goto('/farm?t=14');
-      const canvas = page.getByTestId('farm-canvas').locator('canvas');
-      await expect(canvas).toBeVisible({ timeout: 30_000 });
-      await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
-      await page.getByRole('button', { name: 'Orbit' }).click();
-      // The canvas reports a frame's cost every twentieth frame. The second report after a change is a frame of
-      // the farm now on screen with its shadows already drawn: the frame that repeats, and so the one that sets the pace.
-      const steadyFrame = async () => {
+    // One test per preset: a report takes twenty software frames, and four presets in one test came within
+    // seconds of its limit on CI. Apart, each has room, and they can run side by side.
+    for (const [preset, budget] of Object.entries(FRAME_BUDGET)) {
+      test(`/farm in the detailed look keeps ${preset} inside its frame budget`, async ({ page }, testInfo) => {
+        test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+        test.setTimeout(240_000);
+        const errors = collectErrors(page);
+        await asGraphicsCard(page);
+        await page.goto('/farm?t=14');
+        const canvas = page.getByTestId('farm-canvas').locator('canvas');
+        await expect(canvas).toBeVisible({ timeout: 30_000 });
+        await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+        await page.getByRole('button', { name: 'Orbit' }).click();
+        await page.getByRole('button', { name: preset, exact: true }).click();
+        // The canvas reports a frame's cost every twentieth frame. The second report after a change is a frame of
+        // the farm now on screen with its shadows already drawn: the frame that repeats, and so the one that sets the pace.
         for (let report = 0; report < 2; report += 1) {
           await canvas.evaluate((element) => element.removeAttribute('data-draw-calls'));
-          await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 60_000 });
+          await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 90_000 });
         }
-        return { drawCalls: Number(await canvas.getAttribute('data-draw-calls')), triangles: Number(await canvas.getAttribute('data-triangles')) };
-      };
-      for (const [preset, budget] of Object.entries(FRAME_BUDGET)) {
-        await page.getByRole('button', { name: preset, exact: true }).click();
-        const frame = await steadyFrame();
-        testInfo.annotations.push({ type: 'frame cost', description: `${preset}: ${frame.drawCalls} draw calls, ${frame.triangles} triangles` });
-        expect(frame.drawCalls, `${preset}: draw calls`).toBeLessThanOrEqual(budget.drawCalls);
-        expect(frame.triangles, `${preset}: triangles`).toBeLessThanOrEqual(budget.triangles);
-      }
-      expect(errors).toEqual([]);
-    });
+        const drawCalls = Number(await canvas.getAttribute('data-draw-calls'));
+        const triangles = Number(await canvas.getAttribute('data-triangles'));
+        testInfo.annotations.push({ type: 'frame cost', description: `${drawCalls} draw calls, ${triangles} triangles` });
+        expect(drawCalls, 'draw calls').toBeLessThanOrEqual(budget.drawCalls);
+        expect(triangles, 'triangles').toBeLessThanOrEqual(budget.triangles);
+        expect(errors).toEqual([]);
+      });
+    }
   });
 
   test.describe('detailed look', () => {

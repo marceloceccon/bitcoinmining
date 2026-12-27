@@ -866,7 +866,7 @@ The owner approved a revamp of the full-screen farm's rendering and models, with
 - No post-processing pass: the library that provides them does not support three r188. The look comes from the sky's own light, one sun with a shadow, and the surfaces.
 - Counting the largest site the layout draws, and not only the presets, found a frame of 1.9 million triangles (12,000 miners, every container open; about twice that when the shadows are redrawn) and that liquid-cooled miners were drawn behind closed walls. Both fixed (Phase 1); the same frame is 1.0 million.
 
-**Last results** (2026-12-27): lint and typecheck clean; 1,181 unit tests; e2e 128 passed, 16 skipped (the detailed look's tests run in one browser project only). First load against `7337c95`, built the same way: `/` 230 kB, unchanged; `/farm` 220 → 221 kB; the models, the loader and the props load with the scene, after first paint.
+**Last results** (2026-12-27): lint and typecheck clean; 1,181 unit tests; e2e 131 passed, 22 skipped (the detailed look's tests run in one browser project only). First load against `7337c95`, built the same way: `/` 230 kB, unchanged; `/farm` 220 → 221 kB; the models, the loader and the props load with the scene, after first paint.
 
 **Not verified**
 - Frame rate on a real GPU, as in section 12. What is known is the count: 44 to 53 draw calls and 22,000 to 83,000 triangles for the four presets (detailed look, overview, closed).
