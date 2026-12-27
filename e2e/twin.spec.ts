@@ -232,7 +232,8 @@ test.describe('with a graphics card', () => {
     test.skip(isMobile, 'small screens get the held frame');
     const errors = collectErrors(page);
     await asGraphicsCard(page);
-    await page.goto('/farm?t=15.5');
+    // The plain drawing: this test is about the orbit, and software frames of the detailed look come several times slower.
+    await page.goto('/farm?t=15.5&look=flat');
     const canvas = page.getByTestId('farm-canvas').locator('canvas');
     await expect(canvas).toBeVisible({ timeout: 30_000 });
     const orbit = page.getByRole('button', { name: 'Orbit' });
@@ -262,6 +263,107 @@ test.describe('with a graphics card', () => {
     await page.waitForTimeout(800);
     expect(errors).toEqual([]);
   });
+
+  test.describe('detailed look in motion', () => {
+    // The smallest window that still counts as a wide screen: software frames of this look are slow, and fewer
+    // pixels keep this test from starving the ones that run beside it.
+    test.use({ viewport: { width: 1024, height: 640 } });
+
+    test('/farm in the detailed look keeps drawing: air and fans move, and nothing is logged as an error', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+      // Software frames of this look take a few tenths of a second each; the limits here are for that, not for a real card.
+      test.setTimeout(120_000);
+      const errors = collectErrors(page);
+      await asGraphicsCard(page);
+      await page.goto('/farm?t=14');
+      const canvas = page.getByTestId('farm-canvas').locator('canvas');
+      await expect(canvas).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+      await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 60_000 });
+      await page.getByRole('button', { name: 'Orbit' }).click();
+      await page.getByRole('button', { name: 'Labels' }).click();
+      // With the camera at rest, only what moves by itself changes the picture.
+      let last = await canvas.screenshot({ timeout: 60_000 });
+      await expect
+        .poll(
+          async () => {
+            await page.waitForTimeout(1500);
+            const next = await canvas.screenshot({ timeout: 60_000 });
+            const moved = !next.equals(last);
+            last = next;
+            return moved;
+          },
+          { message: 'frames keep coming', timeout: 60_000 },
+        )
+        .toBe(true);
+      expect(errors).toEqual([]);
+    });
+  });
+
+  test.describe('detailed look', () => {
+    // Held frames: what is checked here is which drawing is chosen and what the controls do, not motion.
+    // The detailed look is several times dearer per frame than the plain one, and software frames are slow already.
+    test.use({ contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1024, height: 640 } });
+
+    test('/farm draws the detailed look: going inside opens the container, the analysis views stay plain', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+      test.setTimeout(90_000);
+      const errors = collectErrors(page);
+      await asGraphicsCard(page);
+      await page.goto('/farm?t=14');
+      await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+      // Only the detailed container has a wall to open, so the button's presence says which drawing is on screen.
+      const cutaway = page.getByRole('button', { name: 'Cutaway' });
+      await expect(cutaway).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+      const cameras = page.getByRole('group', { name: 'Camera position' });
+      await cameras.getByRole('button', { name: 'Inside' }).click();
+      await expect(cutaway).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+      await cutaway.click();
+      await expect(cutaway).toHaveAttribute('aria-pressed', 'false', { timeout: 15_000 });
+      await cameras.getByRole('button', { name: 'Overview' }).click();
+      await cutaway.click();
+      await expect(cutaway).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+      const views = page.getByRole('group', { name: 'View' });
+      await views.getByRole('button', { name: 'Thermal' }).click();
+      await expect(page.getByText('Design-day temperatures')).toBeVisible({ timeout: 15_000 });
+      await expect(cutaway).toHaveCount(0);
+      await views.getByRole('button', { name: 'Site', exact: true }).click();
+      await expect(cutaway).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
+      // A rack farm has no container to open.
+      await page.getByRole('button', { name: 'Garage Setup', exact: true }).click();
+      await expect(readout(page)).toContainText('1 rack bay', { timeout: 15_000 });
+      await expect(cutaway).toHaveCount(0);
+      await page.waitForTimeout(800);
+      expect(errors).toEqual([]);
+    });
+
+    test('/farm?look=flat keeps the plain drawing on a graphics card, and a link can open the cutaway', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+      test.setTimeout(90_000);
+      const errors = collectErrors(page);
+      await asGraphicsCard(page);
+      await page.goto('/farm?t=14&look=flat');
+      await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: 'Labels' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveCount(0);
+      await page.goto('/farm?t=14&cut=1');
+      await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
+      expect(errors).toEqual([]);
+    });
+  });
+});
+
+test('/farm under software rendering keeps the plain drawing unless the link asks for the detailed one', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/farm?t=14');
+  await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: 'Labels' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveCount(0);
+  await page.goto('/farm?t=14&look=real');
+  await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+  await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+  await page.waitForTimeout(800);
+  expect(errors).toEqual([]);
 });
 
 test.describe('reduced motion', () => {

@@ -173,6 +173,9 @@ export default function FarmExperience() {
   const [view, setView] = useState<CameraCommand>({ preset: "overview", nonce: 0 });
   const [orbit, setOrbit] = useState(true);
   const [labels, setLabels] = useState(true);
+  // The detailed drawing needs a graphics card with room to spare; a link can ask for either with ?look=flat or ?look=real.
+  const [lookAsked, setLookAsked] = useState<"flat" | "real" | null>(null);
+  const [cutaway, setCutaway] = useState(false);
   const [active, setActive] = useState<string | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const stopOrbit = useCallback(() => setOrbit(false), []);
@@ -182,7 +185,12 @@ export default function FarmExperience() {
     setView((current) => ({ preset, nonce: current.nonce + 1 }));
     // Circling makes sense around the whole site, not from inside a container.
     if (preset !== "overview") setOrbit(false);
+    // Going inside opens the container; any other position closes it again. The Cutaway button overrides either.
+    setCutaway(preset === "inside");
   };
+  const look = lookAsked ?? (env.small || software ? "flat" : "real");
+  // Only a detailed container has a wall to open.
+  const cutawayOffered = look === "real" && mode === "site" && (layout?.housing.some((unit) => unit.kind === "container") ?? false);
   const findings = layout?.findings ?? [];
   const highlight = useMemo(() => layout?.findings.find((finding) => finding.id === active)?.keys ?? NO_KEYS, [layout, active]);
 
@@ -209,6 +217,10 @@ export default function FarmExperience() {
       setView({ preset: cam as CameraPreset, nonce: 1 });
       if (cam !== "overview") setOrbit(false);
     }
+    const cut = query.get("cut");
+    setCutaway(cut === "1" || (cut !== "0" && cam === "inside"));
+    const wantedLook = query.get("look");
+    if (wantedLook === "flat" || wantedLook === "real") setLookAsked(wantedLook);
   }, []);
   const syncNow = useCallback(
     (keepHour = false) => {
@@ -282,6 +294,8 @@ export default function FarmExperience() {
               elevation={sun.elevation}
               still={still}
               low={env.small || software}
+              look={look}
+              cutaway={cutaway}
               labels={labels}
               highlight={highlight}
               coinRate={coinRate}
@@ -331,6 +345,7 @@ export default function FarmExperience() {
             <div className="inline-flex rounded border border-line bg-surface p-0.5">
               {[
                 { label: "Labels", on: labels, toggle: () => setLabels((value) => !value) },
+                ...(cutawayOffered ? [{ label: "Cutaway", on: cutaway, toggle: () => setCutaway((value) => !value) }] : []),
                 { label: "Orbit", on: orbit && !still, toggle: () => setOrbit((value) => !value), disabled: still },
               ].map((item) => (
                 <button

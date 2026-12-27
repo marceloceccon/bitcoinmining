@@ -131,6 +131,8 @@ interface ParticlesProps {
   sizeScale: number;
   /** Particles add light instead of covering what is behind them: right under a sky, wrong on a white page */
   glow: boolean;
+  /** 0 to 1: how strongly air and coins show against the scene. The detailed look turns them down, so they read as air and not as confetti. */
+  strength?: number;
 }
 
 /**
@@ -139,7 +141,7 @@ interface ParticlesProps {
  * and pipes. Positions are computed in the vertex shader from a start point, a
  * travel vector and a rate, so nothing is updated per particle on the CPU.
  */
-export default function Particles({ emitters, palette, budget, still, coinRate, sizeScale, glow }: ParticlesProps) {
+export default function Particles({ emitters, palette, budget, still, coinRate, sizeScale, glow, strength = 1 }: ParticlesProps) {
   const invalidate = useThree((state) => state.invalidate);
   const time = useRef(2);
   const buffer = useRef(new Vector2());
@@ -170,13 +172,13 @@ export default function Particles({ emitters, palette, budget, still, coinRate, 
   useEffect(() => {
     const { uniforms } = material;
     KINDS.forEach((kind, index) => (uniforms.uColors.value[index] as Color).set(palette[PALETTE_KEY[kind]] as string));
-    uniforms.uAir.value = palette.particleOpacity;
+    uniforms.uAir.value = palette.particleOpacity * strength;
     uniforms.uRuns.value = palette.runOpacity;
     uniforms.uCoin.value = coinRate;
     uniforms.uSizeScale.value = sizeScale;
     material.blending = glow ? AdditiveBlending : NormalBlending;
     invalidate();
-  }, [material, palette, coinRate, sizeScale, glow, invalidate]);
+  }, [material, palette, coinRate, sizeScale, glow, strength, invalidate]);
 
   useFrame((state, delta) => {
     if (!still) time.current += Math.min(delta, 0.1);

@@ -830,3 +830,22 @@ An outside review of `main` at `6aecd8d` listed eight findings. The owner asked 
 - `public/openapi.json`: the generator attaches a `/** */` comment to the field before it, so almost every description in the schemas sits one field too early (and starts with a stray `*`). Fields documented with a trailing `//` comment come out right; the fields added here use that form. Converting the rest is mechanical and belongs in its own change.
 - The labor panel always counts one transformer's hours; the engine counts them only when a transformer is selected.
 
+---
+
+## 14. Visual revamp of the twin (2026-12-27, branch `feat/visual-revamp`, on top of section 13)
+
+The owner approved a revamp of the full-screen farm's rendering and models, with three choices: (1) geometry and textures built in code for everything the calculator sizes, a few yard props from NVIDIA's SimReady set with a source row and a credit, vendor models as reference only; (2) an opaque container with a cutaway that the Inside camera opens; (3) the homepage hero gets the new shapes at low detail in its flat palette, without effects. The look is approved on one scene before the rest is built.
+
+- [x] **Phase 0. Look test, Small Farm only: light, ground, container, miner.** Owner's approval of the look is the gate for the rest.
+  - `detail` on `SiteScene` (default `flat`, so the hero is untouched) leaves out the pad, container shells, floors, louvres and air-cooled miners; `RealSite` (`components/twin/real/`) draws them in detail. Only `FarmStage` asks for it, and only in the Site view: Thermal, Airflow and Power stay flat so their colours keep their meaning.
+  - The look has its own switch, apart from capability detection: `/farm?look=real` or `?look=flat`. Default: real on a wide screen with a graphics card, flat on a phone or under software rendering.
+  - Light: an environment drawn from the sky's own colours for the sun's height (`skylight()` in `atmosphere.ts`), plus the sun as the one direct light with a 4096 px shadow map. No post-processing pass: the library that provides them does not support three r188.
+  - Models (`real/models.ts`): 20 ft container (corner posts and castings, rails, corrugated walls and roof, louvre banks, lit interior) and air-cooled miner (case, supply, fans with swept blades, status light), both held to their sourced envelopes by `tests/twin.models.test.ts`. Detail inside the envelope is a drawing convention.
+  - Textures (`real/textures.ts`): gravel, earth and concrete drawn in code. No downloaded assets yet.
+  - Cutaway: the Inside camera opens the front wall and roof; any other camera closes them; a Cutaway button overrides either; `?cut=1|0` in a link. Closed and seen from outside, the miners are not drawn at all.
+- [ ] **Phase 1. Rendering.** Decide by measurement on a real GPU: shadow map size, phones (flat today), a cheaper miner for very large farms.
+- [ ] **Phase 2. Housing.** Shelving bays and the rack room in detail; shelving uprights inside containers; liquid-cooled miners; overflow drawing.
+- [ ] **Phase 3. Plant.** Transformer, switchgear, dry coolers, exhaust fans, fence, pole and line; SimReady yard props with source rows and credit.
+- [ ] **Phase 4. Polish.** Airflow drawn as streaks instead of dots; camera framing inside; labels; the hero's low-detail shapes.
+- [ ] **Phase 5. Budgets, tests, docs, PR.** Draw-call and triangle budgets per preset, a pixel guard for the thermal view, ARCHITECTURE.md section 23 (drawing conventions for the added detail), methodology credit.
+

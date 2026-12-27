@@ -7,8 +7,9 @@ import { ACESFilmicToneMapping, NoToneMapping } from "three";
 import { presetView, type CameraPreset, type ViewInset } from "@/lib/twin/camera";
 import { buildSceneModel } from "@/lib/twin/scene";
 import type { SiteLayout, V3 } from "@/lib/twin/types";
-import { atmosphere } from "./atmosphere";
+import { atmosphere, skylight } from "./atmosphere";
 import { DAYLIGHT_PALETTE, THERMAL_NEUTRAL, modePalette, type ViewMode } from "./palette";
+import { HeldShadows, OpenGround, RealSite, SkyLight } from "./real/RealParts";
 import { KeyLight } from "./rig";
 import SceneLabels from "./SceneLabels";
 import SiteScene from "./SiteScene";
@@ -88,6 +89,15 @@ export interface FarmStageProps {
   still: boolean;
   /** Lighter drawing for phones and software rendering: no shadows, fewer particles, lower resolution */
   low: boolean;
+  /**
+   * How the site view is drawn: `real` lights it from the sky and draws
+   * containers, miners and ground in detail; `flat` is the plain-coloured
+   * drawing the homepage also uses. The thermal, airflow and power views are
+   * always flat, so their colours keep their meaning.
+   */
+  look: "flat" | "real";
+  /** Open the containers' front wall and roof (detailed look) */
+  cutaway: boolean;
   labels: boolean;
   highlight: readonly string[];
   coinRate: number;
@@ -104,12 +114,16 @@ export interface FarmStageProps {
  * The full-screen farm: the same scene as the homepage hero under a real sky,
  * with the sun where it stands for the site's latitude, the date and the hour.
  */
-export default function FarmStage({ layout, mode, sun, elevation, still, low, labels, highlight, coinRate, view, inset, orbit, onGrab, onReady, onFail }: FarmStageProps) {
+export default function FarmStage({ layout, mode, sun, elevation, still, low, look, cutaway, labels, highlight, coinRate, view, inset, orbit, onGrab, onReady, onFail }: FarmStageProps) {
   const thermal = mode === "thermal";
+  const real = look === "real" && mode === "site";
   const model = useMemo(() => buildSceneModel(layout), [layout]);
   const labelHost = useRef<HTMLDivElement>(null);
   const palette = useMemo(() => modePalette(mode, DAYLIGHT_PALETTE, layout.flows), [mode, layout.flows]);
   const air = useMemo(() => atmosphere(elevation), [elevation]);
+  // In quarter-degree steps: the sky's light is redrawn only when it has visibly changed.
+  const skyStep = Math.round(elevation * 4) / 4;
+  const sky = useMemo(() => skylight(skyStep), [skyStep]);
   const { center, radius } = useMemo(() => {
     const { fence } = layout;
     return { center: [fence.center[0], 0, fence.center[2]] as V3, radius: Math.hypot(fence.size[0], fence.size[2]) / 2 + 6 };
@@ -129,6 +143,9 @@ export default function FarmStage({ layout, mode, sun, elevation, still, low, la
     return spots;
   }, [layout]);
   const span = radius * 2;
+  // A new object whenever something that casts or receives a shadow has changed.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shadowStamp = useMemo(() => ({}), [light, layout, cutaway, still, low]);
 
   return (
     <TwinCanvas
@@ -142,7 +159,7 @@ export default function FarmStage({ layout, mode, sun, elevation, still, low, la
       overlay={labels ? <SceneLabels ref={labelHost} labels={model.labels} /> : null}
       className="absolute inset-0"
     >
-      <Tone filmic={!thermal} exposure={thermal ? 1 : air.exposure} />
+      <Tone filmic={!thermal} exposure={thermal ? 1 : real ? sky.exposure : air.exposure} />
       <CameraRig layout={layout} view={view} orbit={orbit} still={still} inset={inset} onGrab={onGrab} />
       {thermal ? (
         <>
@@ -155,17 +172,43 @@ export default function FarmStage({ layout, mode, sun, elevation, still, low, la
           <Sky distance={3000} sunPosition={[sx, sy, sz]} turbidity={6} rayleigh={1.6} mieCoefficient={0.006} mieDirectionalG={0.85} />
           {air.day < 0.5 && <Stars radius={900} depth={120} count={low ? 1200 : 3000} factor={14} saturation={0} fade speed={still ? 0 : 0.5} />}
           <fog attach="fog" args={[air.fog, span * 2 + 120, 2400]} />
-          <hemisphereLight args={[air.skyColor, air.groundColor, air.skyIntensity]} />
-          <KeyLight center={center} radius={radius} direction={light} intensity={sy > -0.03 ? air.sunIntensity : air.moonIntensity} color={sy > -0.03 ? air.sunColor : "#a9bcff"} shadows={!low} />
+          {real ? (
+            <>
+              <SkyLight sky={sky} sun={sun} />
+              <HeldShadows stamp={shadowStamp} />
+              <KeyLight center={center} radius={radius} direction={light} intensity={sy > -0.03 ? sky.sunIntensity : sky.moonIntensity} color={sy > -0.03 ? air.sunColor : "#a9bcff"} shadows={!low} mapSize={4096} softness={2.5} />
+            </>
+          ) : (
+            <>
+              <hemisphereLight args={[air.skyColor, air.groundColor, air.skyIntensity]} />
+              <KeyLight center={center} radius={radius} direction={light} intensity={sy > -0.03 ? air.sunIntensity : air.moonIntensity} color={sy > -0.03 ? air.sunColor : "#a9bcff"} shadows={!low} />
+            </>
+          )}
           {!low && lamps.map((spot, index) => <pointLight key={index} position={[spot[0], spot[1], spot[2]]} intensity={(1 - air.day) * 70} distance={22} decay={2} color="#ffd7a1" />)}
         </>
       )}
       {/* Open ground around the pad, out to the horizon */}
-      <mesh rotation-x={-Math.PI / 2} position={[center[0], -0.13, center[2]]} receiveShadow>
-        <circleGeometry args={[2600, 48]} />
-        <meshStandardMaterial color={thermal ? THERMAL_NEUTRAL.dark : "#7d7964"} roughness={1} metalness={0} />
-      </mesh>
-      <SiteScene layout={layout} model={model} palette={palette} still={still} labelHost={labels ? labelHost : undefined} highlight={highlight} coinRate={coinRate} particleBudget={low ? 2200 : 7000} glow={!thermal} />
+      {real ? (
+        <OpenGround center={center} level={-0.13} />
+      ) : (
+        <mesh rotation-x={-Math.PI / 2} position={[center[0], -0.13, center[2]]} receiveShadow>
+          <circleGeometry args={[2600, 48]} />
+          <meshStandardMaterial color={thermal ? THERMAL_NEUTRAL.dark : "#7d7964"} roughness={1} metalness={0} />
+        </mesh>
+      )}
+      {real && <RealSite layout={layout} cutaway={cutaway} still={still} />}
+      <SiteScene
+        layout={layout}
+        model={model}
+        palette={palette}
+        still={still}
+        labelHost={labels ? labelHost : undefined}
+        highlight={highlight}
+        coinRate={coinRate}
+        particleBudget={low ? 2200 : real ? 3200 : 7000}
+        glow={!thermal && !real}
+        detail={real ? "real" : "flat"}
+      />
     </TwinCanvas>
   );
 }

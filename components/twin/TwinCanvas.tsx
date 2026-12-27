@@ -59,17 +59,34 @@ function FirstFrame({ onReady }: { onReady?: () => void }) {
 }
 
 /**
- * Writes what the last frame cost (draw calls, triangles) on the canvas element
- * a few times a second, so the load of a scene can be read in the inspector and
- * checked in tests without a debug build.
+ * Writes what the last frame cost (draw calls, triangles) and what the renderer
+ * holds (textures, geometries) on the canvas element a few times a second, so
+ * the load of a scene can be read in the inspector and checked in tests without
+ * a debug build. A leak shows as a held count that keeps growing.
+ *
+ * The cost is counted over everything drawn since the frame before: the scene,
+ * its shadow map when that is redrawn, and the sky's light when the sun has
+ * moved. Left to itself the renderer keeps only its last draw, which after a
+ * step of the sun is one small pass of the sky and says nothing about the frame.
  */
 function FrameCost() {
+  const gl = useThree((s) => s.gl);
   const frames = useRef(0);
-  useFrame(({ gl }) => {
+  useEffect(() => {
+    gl.info.autoReset = false;
+    return () => {
+      gl.info.autoReset = true;
+    };
+  }, [gl]);
+  useFrame(() => {
     frames.current += 1;
-    if (frames.current % 20 !== 2) return;
-    gl.domElement.dataset.drawCalls = String(gl.info.render.calls);
-    gl.domElement.dataset.triangles = String(gl.info.render.triangles);
+    if (frames.current % 20 === 2) {
+      gl.domElement.dataset.drawCalls = String(gl.info.render.calls);
+      gl.domElement.dataset.triangles = String(gl.info.render.triangles);
+      gl.domElement.dataset.textures = String(gl.info.memory.textures);
+      gl.domElement.dataset.geometries = String(gl.info.memory.geometries);
+    }
+    gl.info.reset();
   });
   return null;
 }
