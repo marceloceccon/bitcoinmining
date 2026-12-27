@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { ArrowRight, ChevronDown } from "lucide-react";
+import { ChevronDown, Maximize2 } from "lucide-react";
 import type { FarmConfig } from "@/types";
 import type { FarmReport } from "@/lib/farmReport";
 import {
@@ -18,6 +18,7 @@ import { useSiteLayout } from "@/lib/twin/useSiteLayout";
 import { formatHashRate, formatPower } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import FarmSchematic from "@/components/FarmSchematic";
+import { buttonVariants } from "@/components/ui/Button";
 import FindingsList, { findingsSummary } from "@/components/twin/FindingsList";
 
 // three.js and the scene load only when the 3D view is actually shown
@@ -182,7 +183,8 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
         )}
       </div>
 
-      <div className="flex min-h-[1.5rem] items-center justify-between gap-3 px-1 pt-2">
+      {/* The way into the full-screen view is a button, not a caption: it is the one control here that leaves the page */}
+      <div className="flex min-h-8 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1 pt-2">
         {model && !model.layout.empty ? (
           findings.length > 0 ? (
             <button
@@ -190,24 +192,20 @@ export default function FarmHero({ config, report }: FarmHeroProps) {
               aria-expanded={findingsOpen}
               aria-controls="hero-findings"
               onClick={() => setFindingsOpen((open) => !open)}
-              className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors duration-150 hover:text-fg"
+              className="inline-flex items-center gap-1 whitespace-nowrap font-mono text-[11px] uppercase tracking-wider text-muted transition-colors duration-150 hover:text-fg"
             >
               To-scale check: {findingsSummary(findings)}
               <ChevronDown className={cn("h-3 w-3 transition-transform duration-150", findingsOpen && "rotate-180")} aria-hidden />
             </button>
           ) : (
-            <span className="font-mono text-[11px] uppercase tracking-wider text-muted">To-scale check: everything fits</span>
+            <span className="whitespace-nowrap font-mono text-[11px] uppercase tracking-wider text-muted">To-scale check: everything fits</span>
           )
         ) : (
           <span />
         )}
-        <Link
-          href="/farm"
-          prefetch={false}
-          className="inline-flex items-center gap-1 font-mono text-[11px] uppercase tracking-wider text-muted transition-colors duration-150 hover:text-fg"
-        >
-          Enter the farm in 3D
-          <ArrowRight className="h-3 w-3" aria-hidden />
+        <Link href="/farm" prefetch={false} className={cn(buttonVariants({ size: "sm" }), "ml-auto border-line-strong text-fg hover:border-fg")}>
+          <Maximize2 className="h-3.5 w-3.5" aria-hidden />
+          Open the farm in 3D
         </Link>
       </div>
       {findingsOpen && findings.length > 0 && <FindingsList id="hero-findings" findings={findings} className="border-t border-line px-1 pt-2 mt-2" />}

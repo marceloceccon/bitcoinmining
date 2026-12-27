@@ -78,6 +78,21 @@ test('homepage without WebGL keeps the schematic and still shows the to-scale ch
   expect(errors).toEqual([]);
 });
 
+test('homepage offers the way into the full-screen farm as a button under the picture', async ({ page }) => {
+  const errors = collectErrors(page);
+  await page.goto('/');
+  // On a phone the header's links are not shown, so this is the only way in: it has to be seen without hunting
+  const open = page.getByRole('link', { name: 'Open the farm in 3D' });
+  await expect(open).toBeVisible();
+  await expect(open).toBeInViewport();
+  const box = (await open.boundingBox())!;
+  expect(box.height).toBeGreaterThanOrEqual(32);
+  await open.click();
+  await expect(page).toHaveURL(/\/farm$/);
+  await expect(page.getByRole('heading', { level: 1, name: 'Your farm in 3D, to scale' })).toBeVisible({ timeout: 30_000 });
+  expect(errors).toEqual([]);
+});
+
 test('homepage hero draws the farm in 3D on request, and switches back', async ({ page, isMobile }) => {
   const errors = collectErrors(page);
   await page.goto('/?view=3d');
