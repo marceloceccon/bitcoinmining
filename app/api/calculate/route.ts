@@ -36,13 +36,10 @@ type CalculateBody = {
       /** Year the model was released */
       release_year: number;
       /** Whether this miner requires water cooling */
-      watercooled: boolean;
-      /** Hashrate degradation in year 1 (fraction, e.g. 0.02) */
-      degradation_year1: number;
-      /** Hashrate degradation in year 2 (fraction) */
-      degradation_year2: number;
-      /** Hashrate degradation in year 3+ (fraction per year) */
-      degradation_year3plus: number;
+      watercooled: boolean; // Whether this miner requires liquid cooling (hydro or immersion)
+      degradation_year1?: number; // Deprecated and ignored: no calculation reads it. Accepted so existing clients keep working.
+      degradation_year2?: number; // Deprecated and ignored: no calculation reads it.
+      degradation_year3plus?: number; // Deprecated and ignored: no calculation reads it.
       /** Optional notes about the miner model */
       notes?: string;
     };

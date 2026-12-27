@@ -819,3 +819,24 @@ describe('Forecast month dates', () => {
     expect(start.getDate()).toBe(31); // the argument is not changed
   });
 });
+
+describe('Deprecated per-miner degradation fields', () => {
+  it('do not move the forecast: only asicDegradationPercent does', () => {
+    const config = makeFarmConfig(50);
+    const without: FarmConfig = {
+      ...config,
+      miners: config.miners.map(({ miner, quantity }) => ({
+        miner: { ...miner, degradation_year1: undefined, degradation_year2: undefined, degradation_year3plus: undefined },
+        quantity,
+      })),
+    };
+    const extreme: FarmConfig = {
+      ...config,
+      miners: config.miners.map(({ miner, quantity }) => ({ miner: { ...miner, degradation_year1: 50, degradation_year2: 50, degradation_year3plus: 50 }, quantity })),
+    };
+    const base = generateForecast(config, makeParams(), MARKET, NOW);
+    expect(generateForecast(without, makeParams(), MARKET, NOW).summary.totalBtcMined).toBe(base.summary.totalBtcMined);
+    expect(generateForecast(extreme, makeParams(), MARKET, NOW).summary.totalBtcMined).toBe(base.summary.totalBtcMined);
+    expect(generateForecast(config, makeParams({ asicDegradationPercent: 20 }), MARKET, NOW).summary.totalBtcMined).toBeLessThan(base.summary.totalBtcMined);
+  });
+});

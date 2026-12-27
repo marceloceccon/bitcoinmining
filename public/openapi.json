@@ -144,23 +144,23 @@
                     },
                     "watercooled": {
                       "type": "boolean",
-                      "description": "* Hashrate degradation in year 1 (fraction, e.g. 0.02)",
+                      "description": "Whether this miner requires liquid cooling (hydro or immersion)",
                       "nullable": false
                     },
                     "degradation_year1": {
                       "type": "number",
-                      "description": "* Hashrate degradation in year 2 (fraction)",
-                      "nullable": false
+                      "description": "Deprecated and ignored: no calculation reads it. Accepted so existing clients keep working.",
+                      "nullable": true
                     },
                     "degradation_year2": {
                       "type": "number",
-                      "description": "* Hashrate degradation in year 3+ (fraction per year)",
-                      "nullable": false
+                      "description": "Deprecated and ignored: no calculation reads it.",
+                      "nullable": true
                     },
                     "degradation_year3plus": {
                       "type": "number",
-                      "description": "* Optional notes about the miner model",
-                      "nullable": false
+                      "description": "Deprecated and ignored: no calculation reads it.",
+                      "nullable": true
                     },
                     "notes": {
                       "type": "string",
@@ -177,10 +177,7 @@
                     "price_usd",
                     "efficiency_jth",
                     "release_year",
-                    "watercooled",
-                    "degradation_year1",
-                    "degradation_year2",
-                    "degradation_year3plus"
+                    "watercooled"
                   ],
                   "description": "* Number of units of this miner model to deploy",
                   "nullable": false
@@ -1947,15 +1944,15 @@
           },
           "degradation_year1": {
             "type": "number",
-            "description": "Annual hashrate degradation % in year 1"
+            "description": "Deprecated placeholder: 2 on every row, unsourced, read by no calculation. The forecast uses asicDegradationPercent."
           },
           "degradation_year2": {
             "type": "number",
-            "description": "Annual hashrate degradation % in year 2"
+            "description": "Deprecated placeholder: 5 on every row. See degradation_year1."
           },
           "degradation_year3plus": {
             "type": "number",
-            "description": "Annual hashrate degradation % in year 3+"
+            "description": "Deprecated placeholder: 8 on every row. See degradation_year1."
           },
           "cooling": {
             "type": "string",
@@ -2417,7 +2414,7 @@
       "get": {
         "operationId": "get-miners",
         "summary": "List all ASIC miners",
-        "description": "Returns the complete catalog of Bitcoin ASIC mining hardware (industrial and home units) with specs, pricing and degradation curves. Every row carries its price provenance (price_basis, price_as_of, price_source) and a spec_source URL; status marks current, legacy and announced (not yet shipping) models. Check GET /updates for the last refresh date.",
+        "description": "Returns the complete catalog of Bitcoin ASIC mining hardware (industrial and home units) with specs and pricing. Every row carries its price provenance (price_basis, price_as_of, price_source) and a spec_source URL; status marks current, legacy and announced (not yet shipping) models. Check GET /updates for the last refresh date.",
         "tags": [
           "Miners"
         ],

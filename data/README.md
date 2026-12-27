@@ -13,7 +13,8 @@
 
 ## Miner fields (schema v2)
 
-Every row carries the original fields (`id`, `name`, `manufacturer`, `algorithm`, `hash_rate_ths`, `power_watts`, `price_usd`, `efficiency_jth`, `release_year`, `watercooled`, `degradation_*`) plus:
+Every row carries the original fields (`id`, `name`, `manufacturer`, `algorithm`, `hash_rate_ths`, `power_watts`, `price_usd`, `efficiency_jth`, `release_year`, `watercooled`, `degradation_*`) plus the fields below. The three `degradation_*` fields are deprecated: every row carries the same unsourced 2, 5 and 8, and no calculation reads them. Do not treat them as data or refresh them; new rows copy the same values until the fields are removed from the API.
+
 
 | Field | Values | Meaning |
 |---|---|---|

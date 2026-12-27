@@ -723,7 +723,7 @@ First-party and external traffic use separate buckets. Over the limit the respon
 ### Not Modeled
 - **Difficulty adjustment mechanics** — Real Bitcoin difficulty adjusts every 2,016 blocks based on actual block times. The forecast uses smooth exponential hashrate growth instead, and blocks per month stay at 4,383.
 - **Fee dynamics** — Fees per block are held at today's average (or the user's value) for the whole forecast.
-- **Per-model degradation curves** — The catalog lists year-1/2/3+ degradation per miner, but the forecast applies one annual rate to the whole fleet.
+- **Per-model degradation curves** — The forecast applies one annual rate to the whole fleet (`asicDegradationPercent`). The catalog's `degradation_year1/2/3plus` fields are not such curves: every row carries the same unsourced placeholder (2, 5 and 8 %), and no calculation reads them. They are deprecated and stay in the catalog and the API only so existing clients keep working.
 - **Battery storage** — Solar + battery could shift more consumption off-grid.
 - **Seasonal temperature variation** — The climate model uses annual max temperature. A monthly temperature profile would more accurately size cooling.
 - **Three-phase power distribution** — All current calculations assume single-phase 220V.

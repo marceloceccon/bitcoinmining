@@ -81,9 +81,17 @@ export interface Miner {
   release_year: number;
   /** Derived: cooling !== "air" (kept for API backward compatibility) */
   watercooled: boolean;
-  degradation_year1: number;
-  degradation_year2: number;
-  degradation_year3plus: number;
+  /**
+   * @deprecated No calculation reads these three. Every catalog row carries the
+   * same unsourced placeholder (2, 5 and 8 % a year); the forecast uses
+   * `ForecastParams.asicDegradationPercent` for the whole fleet. They stay in
+   * the catalog and the API so existing clients keep working.
+   */
+  degradation_year1?: number;
+  /** @deprecated See `degradation_year1`. */
+  degradation_year2?: number;
+  /** @deprecated See `degradation_year1`. */
+  degradation_year3plus?: number;
   notes?: string;
   // Schema v2 (additive). Always present in data/miners.json; optional on client-sent miners.
   cooling?: MinerCooling;
