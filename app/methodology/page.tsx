@@ -4,6 +4,7 @@ import SiteHeader from "@/components/SiteHeader";
 import SiteFooter from "@/components/SiteFooter";
 import SeoContent from "@/components/SeoContent";
 import { PAGE_UPDATED, SITE_URL, breadcrumbJsonLd, pageMetadata } from "@/lib/site";
+import { PROP_MODELS } from "@/lib/twin/props";
 
 export const metadata: Metadata = pageMetadata({
   path: "/methodology",
@@ -98,6 +99,38 @@ export default function MethodologyPage() {
               Anyone can contribute, fork it, maintain the miner database, or host their own instance.
             </p>
           </div>
+        </section>
+
+        <section className="panel space-y-3 p-6 text-sm text-fg-2" aria-labelledby="credits">
+          <h2 id="credits" className="text-lg font-semibold text-fg">3D model credits</h2>
+          <p>
+            Everything the calculator sizes is drawn in code in the{" "}
+            <Link href="/farm" className="text-fg underline underline-offset-2">3D farm</Link>: housing, miners, fans,
+            dry coolers, transformers and the solar field, each to its published dimensions. A few yard props that the
+            calculator neither sizes nor prices are third-party models, shown in the detailed Site view only:
+          </p>
+          <ul className="list-disc space-y-1 pl-5">
+            {PROP_MODELS.map((model) => (
+              <li key={model.id}>
+                {model.name}:{" "}
+                <a href={model.source} className="text-fg underline underline-offset-2">
+                  <span className="font-mono">{model.asset}</span>
+                </a>{" "}
+                from {model.author}&apos;s {model.collection}, licensed{" "}
+                <a href={model.licenseUrl} className="text-fg underline underline-offset-2">{model.license}</a>.
+              </li>
+            ))}
+          </ul>
+          <p>
+            Changes: the files are the glTF conversions in{" "}
+            <a href="https://huggingface.co/datasets/codepawl/simready-glb" className="text-fg underline underline-offset-2">codepawl/simready-glb</a>{" "}
+            (also CC BY 4.0), which removed duplicate geometry and reduced the texture size. Here the textures were
+            resized again, to 512 px, and the physics data removed. Where each file came from is recorded in{" "}
+            <a href="https://github.com/marceloceccon/bitcoinmining/blob/main/data/twinProps.json" className="text-fg underline underline-offset-2">
+              data/twinProps.json
+            </a>
+            .
+          </p>
         </section>
 
         <section className="note-warn space-y-2 rounded p-6 text-sm text-fg-2">

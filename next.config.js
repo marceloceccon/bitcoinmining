@@ -69,6 +69,8 @@ const nextConfig = {
       // Machine-readable endpoints: crawlable for agents, kept out of search results.
       { source: '/api/:path*', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
       { source: '/openapi.json', headers: [{ key: 'X-Robots-Tag', value: 'noindex' }] },
+      // The 3D farm's yard props keep their URLs between builds: a day in the cache (public/_headers says the same for Workers).
+      { source: '/twin/props/:file*', headers: [{ key: 'Cache-Control', value: 'public, max-age=86400' }] },
     ];
   },
 };

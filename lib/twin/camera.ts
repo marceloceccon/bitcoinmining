@@ -148,11 +148,18 @@ export function presetView(layout: SiteLayout, preset: CameraPreset, aspect: num
     const unit = layout.housing[0];
     if (!unit) return overview();
     if (unit.kind === 'container') {
-      // Standing in the service aisle at one end, looking down it between the two shelf walls.
+      // Standing in the service aisle at one end with the back shelf wall at one's shoulder, looking at the
+      // miners on the front one: they fill the middle of the picture, where no panel of the page covers them.
       const eye = CONTAINER_FLOOR + 1.6;
+      const aisle = Math.max(0, unit.aisle ?? 0);
+      const aside = Math.max(0, Math.min(0.4, aisle / 2 - 0.12));
+      const from = unit.center[0] - unit.size[0] / 2 + 0.35;
+      // A container that is part full has its miners at this end: look at the middle of those that are there.
+      const front = minersBox({ ...unit, grids: unit.grids.filter((grid) => Math.cos(grid.yaw) > 0.5) });
+      const ahead = front ? (front.min[0] + front.max[0]) / 2 : unit.center[0];
       return {
-        position: [unit.center[0] - unit.size[0] / 2 + 0.35, eye, unit.center[2]],
-        target: [unit.center[0] + unit.size[0] / 2, eye - 0.35, unit.center[2]],
+        position: [from, eye, unit.center[2] - aside],
+        target: [Math.max(from + 1.2, ahead), eye - 0.5, unit.center[2] + aisle / 2],
       };
     }
     // Racks: from the cold side, a little to one side, close enough that the miners standing in the first bay fill the view.

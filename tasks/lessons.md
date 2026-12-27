@@ -7,6 +7,8 @@ Patterns to keep (and mistakes not to repeat) on this project.
 - **Kill the old `next-server` before restarting on the same port.** A stale server against a fresh build serves mismatched chunks (400s, "Application error"). Use `ps aux | grep "[n]ext-server" | awk '{print $2}' | xargs -r kill`, and never `pkill -f "next start"`, which matches the shell running it.
 - **Golden fixtures first.** Capture engine output before any engine change, then re-capture inside the commit that moves numbers and explain the delta.
 - **Test the stack you ship.** The e2e console-error check, run against `next build && next start`, found what dev mode hid (hydration, error bodies).
+- **Count the largest case the code allows, not only the presets.** The four presets' frames looked cheap; a 12,000-miner site with every container open was 1.9 million triangles, and liquid-cooled miners turned out to be drawn behind closed walls (2026-12-27). Before calling a renderer change done, measure it at the draw caps.
+- **The canvas's frame-cost attributes are refreshed every twentieth frame.** In a held frame (reduced motion, software rendering) they are stale and look the same for every farm. Read them with frames moving, and take reports until two in a row agree: a single reading caught a frame that also redrew the shadows and doubled the figure (3.7 million for that same site).
 
 ## Shell (zsh in this container)
 - **`pkill -f`/`grep | kill` can kill your own shell** when the pattern appears in the command line, heredocs included. Put the kill commands in a script file written with the Write tool.

@@ -15,6 +15,10 @@ interface KeyLightProps {
   intensity: number;
   color?: string;
   shadows?: boolean;
+  /** Side of the square shadow map, pixels */
+  mapSize?: number;
+  /** How far the edge of a shadow is blurred, in shadow-map pixels */
+  softness?: number;
 }
 
 /**
@@ -22,7 +26,7 @@ interface KeyLightProps {
  * its shadow volume fitted to the site so the shadow map is not wasted on
  * empty ground.
  */
-export function KeyLight({ center, radius, direction, intensity, color = "#ffffff", shadows = false }: KeyLightProps) {
+export function KeyLight({ center, radius, direction, intensity, color = "#ffffff", shadows = false, mapSize = 2048, softness = 1 }: KeyLightProps) {
   const ref = useRef<DirectionalLight>(null);
   const invalidate = useThree((state) => state.invalidate);
   useLayoutEffect(() => {
@@ -43,6 +47,6 @@ export function KeyLight({ center, radius, direction, intensity, color = "#fffff
     invalidate();
   }, [center, radius, direction, invalidate]);
   return (
-    <directionalLight ref={ref} intensity={intensity} color={color} castShadow={shadows} shadow-mapSize={[2048, 2048]} shadow-bias={-0.0004} shadow-normalBias={0.03} />
+    <directionalLight ref={ref} intensity={intensity} color={color} castShadow={shadows} shadow-mapSize={[mapSize, mapSize]} shadow-radius={softness} shadow-bias={-0.0004} shadow-normalBias={0.03} />
   );
 }

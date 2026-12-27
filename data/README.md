@@ -10,6 +10,7 @@
 | `updates.json` | When each catalog was last refreshed, plus a one-line note |
 | `minerDimensions.json` | Physical size of every miner in `miners.json`: the 3D twin draws to it and the engine counts shelving from it (below) |
 | `siteEquipment.json` | Container, shelving bay, transformer and PV module envelopes. The 3D twin draws them; the engine counts rack units from the shelving bay |
+| `twinProps.json` | The three third-party 3D models the twin's detailed look uses as yard props: author, licence, source and what was changed (below). No calculation reads it |
 
 ## Miner fields (schema v2)
 
@@ -64,3 +65,14 @@ At 2026-12-26: 74 rows are `spec`, 4 `family`, 2 `reseller` and 10 `estimate`. T
 `siteEquipment.json` holds the 20 ft container (ISO 668, inside and outside), one bay of long-span shelving (2400 × 2000 × 600 mm, standard sizes from a maker's page), one transformer envelope for each rating the engine can select, and a 400 W PV module, each with its source document. The shelving bay is the engine's rack unit: `lib/racking.ts` counts how many miners of each size it holds, so changing its size changes rack cost and rack labor.
 
 To add a miner: add its row to `miners.json`, then a row here from the maker's document. Without one the twin borrows the reference model of its cooling class and says so.
+
+## Third-party 3D models (3D twin)
+
+Everything the calculator sizes is drawn from geometry built in code. Three yard props are not: a pallet, a plywood crate and a steel guard rail from NVIDIA's SimReady assets, licensed CC BY 4.0. Their files are in `public/twin/props/` and `twinProps.json` holds one row for each:
+
+- `asset`, `name`, `author`, `collection`, `license`, `license_url`: what the credit on the methodology page is built from. The page reads this file, so a row without them cannot ship uncredited.
+- `source`: the asset's folder in NVIDIA's dataset, which carries its own licence file. `converted_copy`: the glTF conversion the file here was made from.
+- `changes`: what was done to the file (CC BY asks that changes are stated), by the conversion and then here. At present: converted from USD to glTF with duplicate geometry removed and textures reduced; then textures resized from 1024 to 512 px and re-encoded, and physics data removed.
+- `bounds_m`, `triangles`: the model's size and weight, checked against the file by `tests/twin.props.test.ts`, which also requires each file to be one self-contained glTF with no required extension and no reference to another file.
+
+To add a prop: check the asset's own licence file, keep the file small (the three together are 0.7 MB, and the whole scene without them is under 100,000 triangles for most farms), add its row, and place it in `lib/twin/props.ts`. A prop is set dressing: it must not enter the layout or any finding.

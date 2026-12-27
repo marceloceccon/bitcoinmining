@@ -838,6 +838,7 @@ The homepage hero and the `/farm` route draw the configured farm to scale. Every
 | Transformer envelopes, one per engine rating | `data/siteEquipment.json` | A maker's pole-mount and pad-mount catalogs. The engine prices a rating, not a product, so these are typical envelopes. |
 | 400 W PV module | `data/siteEquipment.json` | A maker's datasheet |
 | Fans and dry coolers | `data/airFans.json`, `data/dryCoolers.json` | Already in the catalog the engine uses |
+| Yard props: pallet, crate, guard rail | `data/twinProps.json`, files in `public/twin/props/` | NVIDIA SimReady assets, CC BY 4.0. Set dressing: the engine neither sizes nor prices them. Credited on the methodology page. |
 
 ### Arrangement (this model's assumptions)
 
@@ -870,13 +871,27 @@ The engine fixes how many units go in a container (250) and how its shelving bay
 - **Thermal view:** only those temperatures are on the colour ramp, drawn matte under even light so a surface shows the colour of its temperature (undersides are a shade darker, for form). Parts the model gives no temperature are grey. Air leaving the dry coolers is their heat over their catalog airflow; a value above the ramp is drawn at its top and marked "off the scale" in the legend.
 - **Forecast clock:** the same `generateForecast` (section 13) with the saved projection settings. If their horizon ends before a year past the next halving it is extended to reach it, never shortened, so months shared with the Projections tab read the same. A target-price scenario keeps its horizon, because its price path depends on it. The extension is local to `/farm` and is not saved.
 
-### Drawing conventions (not to scale)
+### Drawing conventions
 
-Cable and pipe thickness, the speed of the pulses on them, particle size, the route of cables between yard and housing, the fence and the utility poles are drawn for legibility. The engine sizes none of them.
+The scene draws two kinds of things the engine does not size.
+
+**Not to scale.** Cable and pipe thickness, the speed of the pulses on them, particle size (and the length of the streaks that air is drawn as in the detailed look), the route of cables between yard and housing, the fence and the utility poles are drawn for legibility.
+
+**To scale outside, a convention inside.** The Site view of `/farm` has a detailed look (`?look=real`; the default on a wide screen with a graphics card, and `?look=flat` turns it off). Every object in it is a model built in code on the envelope the layout already places: the sourced length, width and height from the table above, or, for what the engine only counts (a switchboard, a fan's housing), the same box the plain drawing uses. What is inside the envelope is drawing: a container's corrugation and castings, a transformer's fins and bushings, a miner's fan blades, a dry cooler's coil and legs. It follows how such equipment is generally built, not any maker's drawing. `tests/twin.models.test.ts` and `tests/twin.plant.test.ts` hold every model to its envelope for every size in the catalogs, so a detail cannot make anything larger than its published size.
+
+- **Shelving steel** (`lib/twin/shelving.ts`). Uprights, beams and decks go where they take no miner's place: uprights in the gaps between miners, beams under the deck edges. The section sizes (`SHELF_STEEL`) are typical of long-span shelving, not taken from a datasheet. `tests/twin.shelving.test.ts` checks that no steel passes through a miner and none leaves its housing.
+- **What carries what.** Transformer pads, dry-cooler legs, pipe stands and the solar field's rails and legs are placed by rule from the objects they carry (`lib/twin/scene.ts`). The engine prices none of them separately.
+- **Containers are closed.** The Inside camera or the Cutaway button opens the front wall and the roof. Behind closed walls nothing is drawn.
+- **Miner detail follows the size of the site** (`minerDetail` in `components/twin/shapes/models.ts`): the full model up to 1,500 miners, a lean one up to 4,000, a far one beyond. The steps leave out detail and never change a size.
+- **One set of shapes, two finishes** (`components/twin/shapes/`). The homepage hero draws the same models in the page's flat colours, without textures, shadows or sky.
+- **The analysis views stay plain.** In Thermal, Airflow and Power a colour is a reading, so they always use the plain drawing, whichever look the Site view has. A browser test compares their pictures between the two looks.
+- **Yard props** (`lib/twin/props.ts`). Three models from NVIDIA's SimReady set stand in the detailed Site view: guard rails beside each pad-mounted transformer, and pallets with a crate in a free corner of the pad. They are set dressing and are kept out of the engineering: they are not in the layout, its findings, its labels or the camera framing, they go only where they clear everything the layout places, and the analysis views and the hero never draw them. They are the only files the scene fetches, from this site's own `public/twin/props/`. Licence, source and the changes made to each file are in `data/twinProps.json` and on the methodology page.
 
 ### Not measured
 
-Frame rate on real graphics hardware. The environment this was built and tested in renders WebGL in software, so what is asserted is the cost of a frame (draw calls and triangles, in `e2e/twin.spec.ts`) and that the paths reserved for hardware run. Frames per second on a desktop or phone GPU have not been measured.
+Frame rate on real graphics hardware. The environment this was built and tested in renders WebGL in software, so frames per second on a desktop or phone GPU have not been measured, and the choices that depend on it (the size of the shadow map, whether phones can have the detailed look) are still as first set.
+
+What is checked instead is how much a frame draws. `e2e/twin.spec.ts` holds a frame of the detailed look to a budget of draw calls and triangles for each preset, and `tests/twin.models.test.ts` holds the miners of any site to 650,000 triangles. Counted on 2026-12-27, detailed look, overview, containers closed: 44 to 53 draw calls, and 22,000 (Home Miner), 29,000 (Garage Setup), 32,000 (Small Farm) and 83,000 (Industrial) triangles. The largest site the layout draws (12,000 miners in 48 containers) is 370,000 triangles closed and 1.0 million with every container open. Shadows are redrawn when something that casts one changes (the sun, the farm, the cutaway), not every frame; a frame that redraws them costs up to about twice as much.
 
 ---
 

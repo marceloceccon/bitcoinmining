@@ -10,7 +10,8 @@
 import { formatNumber, formatPower } from '@/lib/utils';
 import { ALLOWANCE, CONTAINER, CONTAINER_FLOOR, RACK_POST } from './physical';
 import { dryCoolerFans } from './layout';
-import type { Placed, Run, SiteLayout, V3 } from './types';
+import { shelfDeck } from './shelving';
+import type { DryCoolerUnit, Placed, Run, SiteLayout, SolarField, TransformerUnit, V3 } from './types';
 
 export interface Box {
   center: V3;
@@ -135,6 +136,130 @@ const rotate = (offset: V3, yaw: number): V3 => [
 const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 const local = (item: Placed, offset: V3): V3 => add(item.center, rotate(offset, item.yaw));
 
+/** Height of the legs a dry cooler stands on */
+export const coolerLegs = (height: number) => Math.min(0.5, height * 0.25);
+
+/**
+ * Where a dry cooler's fans sit on its deck, as offsets [x, z] from its
+ * centre: the count and diameter its model name states, one or two abreast.
+ */
+export function dryCoolerFanSpots(cooler: Pick<DryCoolerUnit, 'model' | 'size'>): { diameter: number; spots: [number, number][]; rows: number } {
+  const [width, , length] = cooler.size;
+  const { count, diameter } = dryCoolerFans(cooler.model);
+  const across = count > 1 && width >= diameter * 2 + 0.2 ? 2 : 1;
+  const along = Math.ceil(count / across);
+  const spots = Array.from({ length: count }, (_, i): [number, number] => [((i % across) - (across - 1) / 2) * (width / across), (Math.floor(i / across) - (along - 1) / 2) * (length / along)]);
+  return { diameter, spots, rows: along };
+}
+
+/** The open steel frame on a rack room's front edge: rails top and bottom, and posts, so the racks stay visible through it. */
+export function exhaustWallFrame(wall: Placed): Box[] {
+  const { center, size } = wall;
+  const frame: Box[] = [];
+  for (const y of [0.1, size[1] - 0.1]) frame.push({ center: [center[0], y, center[2]], size: [size[0], 0.12, 0.12], yaw: 0 });
+  const posts = Math.max(2, Math.round(size[0] / 2.2) + 1);
+  for (let i = 0; i < posts; i += 1) {
+    frame.push({ center: [center[0] - size[0] / 2 + (i * size[0]) / (posts - 1), size[1] / 2, center[2]], size: [0.1, size[1], 0.1], yaw: 0 });
+  }
+  return frame;
+}
+
+/** The concrete a pad-mounted transformer stands on */
+export function transformerPad(transformer: TransformerUnit): Box {
+  const [depth, , width] = transformer.size;
+  return { center: [transformer.center[0], 0.075, transformer.center[2]], size: [depth + 0.5, 0.15, width + 0.5], yaw: 0 };
+}
+
+/** The concrete under a switchboard */
+export function switchboardPlinth(board: Placed): Box {
+  return { center: [board.center[0], 0.05, board.center[2]], size: [board.size[0] + 0.6, 0.1, board.size[2] + 0.6], yaw: 0 };
+}
+
+/**
+ * How thick cables and pipes are drawn, metres. A drawing convention: the
+ * engine sizes no cable or pipe, so they are as thick as it takes to follow
+ * them across the site, and thicker on a larger one.
+ */
+export function runWidth(layout: Pick<SiteLayout, 'fence'>): { grid: number; power: number; pipe: number } {
+  const span = Math.hypot(layout.fence.size[0], layout.fence.size[2]);
+  const base = Math.min(0.5, Math.max(0.07, span * 0.0022));
+  return { grid: base * 0.7, power: base, pipe: base * 1.5 };
+}
+
+/** Where each solar module sits: in rows that face the front, tilted to the site's latitude, their lower edge half a metre up. */
+export function solarModules(solar: SolarField): Box[] {
+  const tilt = (solar.tiltDeg * Math.PI) / 180;
+  const x0 = solar.center[0] - ((solar.perRow - 1) / 2) * solar.colPitch;
+  const z0 = solar.center[2] + ((solar.rows - 1) / 2) * solar.rowPitch;
+  const y = 0.5 + (solar.module[0] / 2) * Math.sin(tilt);
+  return Array.from({ length: solar.panelsDrawn }, (_, i) => ({
+    center: [x0 + (i % solar.perRow) * solar.colPitch, y, z0 - Math.floor(i / solar.perRow) * solar.rowPitch] as V3,
+    size: [solar.module[1], solar.module[2], solar.module[0]] as V3,
+    yaw: 0,
+    // Face the front, where the sun is.
+    pitch: tilt,
+  }));
+}
+
+/**
+ * What the solar modules of the detailed look are mounted on: two rails under
+ * each row and a pair of legs every few modules. A drawing convention; the
+ * engine prices the field as a whole.
+ */
+export function solarMounting(solar: SolarField): { rails: Box[]; legs: Box[] } {
+  const rails: Box[] = [];
+  const legs: Box[] = [];
+  const tilt = (solar.tiltDeg * Math.PI) / 180;
+  const [length, , thickness] = solar.module;
+  const x0 = solar.center[0] - ((solar.perRow - 1) / 2) * solar.colPitch;
+  const z0 = solar.center[2] + ((solar.rows - 1) / 2) * solar.rowPitch;
+  const y = 0.5 + (length / 2) * Math.sin(tilt);
+  const rail = 0.04;
+  const every = Math.max(1, Math.round(3.2 / solar.colPitch));
+  for (let row = 0; row * solar.perRow < solar.panelsDrawn; row += 1) {
+    const inRow = Math.min(solar.perRow, solar.panelsDrawn - row * solar.perRow);
+    const width = inRow * solar.colPitch;
+    const middle = x0 + ((inRow - 1) / 2) * solar.colPitch;
+    for (const along of [-0.28, 0.28]) {
+      // A point under the module, `along` of its length from its middle, in the module's own tilted frame
+      const down = thickness / 2 + rail / 2;
+      const ry = y - down * Math.cos(tilt) - along * length * Math.sin(tilt);
+      const rz = z0 - row * solar.rowPitch - down * Math.sin(tilt) + along * length * Math.cos(tilt);
+      rails.push({ center: [middle, ry, rz], size: [width, rail, rail], yaw: 0, pitch: tilt });
+      const height = ry - rail / 2;
+      for (let column = 0; column <= inRow; column += 1) {
+        if (column % every !== 0 && column !== inRow) continue;
+        // Between two modules, or just inside the end of the row
+        const x = Math.min(middle + width / 2 - 0.05, Math.max(middle - width / 2 + 0.05, x0 + (column - 0.5) * solar.colPitch));
+        legs.push({ center: [x, height / 2, rz], size: [0.05, height, 0.05], yaw: 0 });
+      }
+    }
+  }
+  return { rails, legs };
+}
+
+/** Stands under the coolant pipes, where the pipes are drawn thin enough to clear the ground. */
+export function pipeStands(layout: Pick<SiteLayout, 'runs' | 'fence'>): Box[] {
+  const stands: Box[] = [];
+  const radius = runWidth(layout).pipe / 2;
+  for (const run of layout.runs) {
+    if (run.kind !== 'supply' && run.kind !== 'return') continue;
+    for (let i = 1; i < run.points.length; i += 1) {
+      const from = run.points[i - 1];
+      const to = run.points[i];
+      const length = Math.hypot(to[0] - from[0], to[2] - from[2]);
+      const height = Math.min(from[1], to[1]) - radius;
+      if (Math.abs(to[1] - from[1]) > 0.01 || length < 1 || height < 0.04) continue;
+      const count = Math.max(1, Math.round(length / 3));
+      for (let k = 0; k < count; k += 1) {
+        const t = (k + 0.5) / count;
+        stands.push({ center: [from[0] + (to[0] - from[0]) * t, height / 2, from[2] + (to[2] - from[2]) * t], size: [0.06, height, 0.06], yaw: 0 });
+      }
+    }
+  }
+  return stands;
+}
+
 /** A sagging span between two supports. */
 function span(from: V3, to: V3, sag: number, segments = 10): V3[] {
   return Array.from({ length: segments + 1 }, (_, i) => {
@@ -203,19 +328,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
     }
     for (const grid of unit.grids) {
       if (grid.overflow) continue;
-      const columns = Math.ceil(grid.count / grid.levels);
-      const length = Math.hypot(grid.colStep[0], grid.colStep[2]);
-      for (let level = 0; level < Math.min(grid.levels, grid.count); level += 1) {
-        boxes.shelf.push({
-          center: [
-            grid.origin[0] + ((columns - 1) / 2) * grid.colStep[0],
-            grid.origin[1] + level * grid.levelStep[1] - grid.dims.height / 2 - 0.012,
-            grid.origin[2] + ((columns - 1) / 2) * grid.colStep[2],
-          ],
-          size: [columns * length, 0.02, grid.dims.length + 0.04],
-          yaw: grid.yaw,
-        });
-      }
+      for (let level = 0; level < Math.min(grid.levels, grid.count); level += 1) boxes.shelf.push(shelfDeck(grid, level));
     }
     if (unit.miners > 0) {
       emitters.push({
@@ -251,13 +364,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
     }
   }
   if (layout.exhaustWall) {
-    // An open steel frame: top and bottom rails and posts, so the racks stay visible through it.
-    const { center, size } = layout.exhaustWall;
-    for (const y of [0.1, size[1] - 0.1]) boxes.steel.push({ center: [center[0], y, center[2]], size: [size[0], 0.12, 0.12], yaw: 0 });
-    const posts = Math.max(2, Math.round(size[0] / 2.2) + 1);
-    for (let i = 0; i < posts; i += 1) {
-      boxes.steel.push({ center: [center[0] - size[0] / 2 + (i * size[0]) / (posts - 1), size[1] / 2, center[2]], size: [0.1, size[1], 0.1], yaw: 0 });
-    }
+    boxes.steel.push(...exhaustWallFrame(layout.exhaustWall));
   }
 
   // ---- Exhaust fans
@@ -290,7 +397,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
   // ---- Dry coolers: a coil block on legs with a row of fans on top
   for (const cooler of layout.dryCoolers) {
     const [width, height, length] = cooler.size;
-    const legs = Math.min(0.5, height * 0.25);
+    const legs = coolerLegs(height);
     boxes.cooler.push({ center: [cooler.center[0], legs + (height - legs) / 2, cooler.center[2]], size: [width, height - legs, length], yaw: 0 });
     for (const side of [-1, 1]) {
       boxes.coolerCoil.push({ center: [cooler.center[0] + side * (width / 2 + 0.005), legs + (height - legs) / 2, cooler.center[2]], size: [0.02, (height - legs) * 0.8, length * 0.94], yaw: 0 });
@@ -298,23 +405,20 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
         boxes.steel.push({ center: [cooler.center[0] + side * (width / 2 - 0.06), legs / 2, cooler.center[2] + end * (length / 2 - 0.06)], size: [0.1, legs, 0.1], yaw: 0 });
       }
     }
-    const { count, diameter } = dryCoolerFans(cooler.model);
-    const across = count > 1 && width >= diameter * 2 + 0.2 ? 2 : 1;
-    const along = Math.ceil(count / across);
+    const { diameter, spots } = dryCoolerFanSpots(cooler);
+    const count = spots.length;
     const utilisation = cooler.capacityKw > 0 ? Math.min(1, cooler.heatKw / cooler.capacityKw) : 0;
-    for (let i = 0; i < count; i += 1) {
-      const column = i % across;
-      const row = Math.floor(i / across);
+    spots.forEach(([x, z], i) => {
       rotors.push({
         key: `${cooler.key}/fan-${i}`,
-        center: [cooler.center[0] + (column - (across - 1) / 2) * (width / across), height + 0.06, cooler.center[2] + (row - (along - 1) / 2) * (length / along)],
+        center: [cooler.center[0] + x, height + 0.06, cooler.center[2] + z],
         yaw: 0,
         flat: true,
         diameter,
         revPerSec: cooler.heatKw > 0 ? 0.4 + 1.3 * utilisation : 0,
         warn: false,
       });
-    }
+    });
     if (cooler.heatKw > 0) {
       const disc = count > 0 && diameter > 0 ? count * Math.PI * (diameter / 2) ** 2 : width * length * 0.5;
       const speed = (cooler.airflowM3h / 3600 / disc) * AIR_SPEED_SCALE * 0.5;
@@ -339,7 +443,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
       cylinders.can.push({ base: [transformer.center[0], transformer.center[1] - height / 2, transformer.center[2]], height, radius: Math.min(depth, width) / 2 });
       continue;
     }
-    boxes.concrete.push({ center: [transformer.center[0], 0.075, transformer.center[2]], size: [depth + 0.5, 0.15, width + 0.5], yaw: 0 });
+    boxes.concrete.push(transformerPad(transformer));
     boxes.transformer.push({ center: transformer.center, size: [depth * 0.72, height, width], yaw: 0 });
     // Cooling fins on the tank side that faces the line.
     const fins = Math.max(4, Math.round(width / 0.16));
@@ -356,7 +460,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
     if (layout.switchboard.key === 'service-panel') {
       boxes.steel.push({ center: [layout.switchboard.center[0], layout.switchboard.center[1] / 2, layout.switchboard.center[2]], size: [0.08, layout.switchboard.center[1], 0.08], yaw: 0 });
     } else {
-      boxes.concrete.push({ center: [layout.switchboard.center[0], 0.05, layout.switchboard.center[2]], size: [layout.switchboard.size[0] + 0.6, 0.1, layout.switchboard.size[2] + 0.6], yaw: 0 });
+      boxes.concrete.push(switchboardPlinth(layout.switchboard));
     }
   }
   for (const panel of layout.panels) boxes.cabinet.push({ center: panel.center, size: panel.size, yaw: 0 });
@@ -390,20 +494,7 @@ export function buildSceneModel(layout: SiteLayout): SceneModel {
     }
   }
   if (layout.solar) {
-    const { solar } = layout;
-    const tilt = (solar.tiltDeg * Math.PI) / 180;
-    const x0 = solar.center[0] - ((solar.perRow - 1) / 2) * solar.colPitch;
-    const z0 = solar.center[2] + ((solar.rows - 1) / 2) * solar.rowPitch;
-    const y = 0.5 + (solar.module[0] / 2) * Math.sin(tilt);
-    for (let i = 0; i < solar.panelsDrawn; i += 1) {
-      boxes.pv.push({
-        center: [x0 + (i % solar.perRow) * solar.colPitch, y, z0 - Math.floor(i / solar.perRow) * solar.rowPitch],
-        size: [solar.module[1], solar.module[2], solar.module[0]],
-        yaw: 0,
-        // Face the front, where the sun is.
-        pitch: tilt,
-      });
-    }
+    boxes.pv.push(...solarModules(layout.solar));
   }
 
   // ---- Pulses along cables and pipes: more of them where more power or heat is carried
