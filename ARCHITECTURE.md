@@ -342,6 +342,8 @@ Default: $1,200/kW. Commercial-scale solar installations typically range $800–
 
 By default (`includeCommissioningInCapex: true`, and also when a config leaves the field out) the solar build is part of the farm's total CAPEX (section 8), so payback, NPV and IRR pay for the panels whose savings they count. Setting it to `false` is for a solar farm that is already built or is paid for outside this project: its savings and its maintenance still count and its cost does not, and the Projections tab says so next to the payback, IRR and NPV it affects. `solar_capex` is reported either way.
 
+Until December 2026 the default was `false`. A farm saved in the browser or encoded in a share link before then carries that old default, not a choice, so reading one sets it to `true` (`adoptSolarCapexDefault` in `lib/defaults.ts`; storage version 2, share payload version 2). Farms saved and links made since keep whatever their owner set.
+
 ### Solar OPEX
 
 ```

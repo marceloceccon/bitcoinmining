@@ -6,7 +6,7 @@
  */
 import type { FarmConfig, ForecastParams, Miner } from '@/types';
 import { MINERS } from '@/lib/catalog';
-import { defaultConfig } from '@/lib/defaults';
+import { adoptSolarCapexDefault, defaultConfig } from '@/lib/defaults';
 
 export interface ShareState {
   config: FarmConfig;
@@ -15,7 +15,8 @@ export interface ShareState {
 }
 
 interface Payload {
-  v: 1;
+  /** 2 since solar CAPEX is counted by default; a link written as 1 adopts that default when read */
+  v: 1 | 2;
   /** Only the settings that differ from the defaults, plus the miners */
   c: Partial<Omit<FarmConfig, 'miners'>> & { miners: ({ id: string; q: number } | { m: Miner; q: number })[] };
   p?: ForecastParams;
@@ -47,7 +48,7 @@ export async function encodeShare(state: ShareState, catalog: Miner[] = MINERS):
     Object.entries(settings).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify((defaultConfig as unknown as Record<string, unknown>)[k])),
   );
   const payload: Payload = {
-    v: 1,
+    v: 2,
     c: {
       ...changed,
       miners: state.config.miners.map(({ miner, quantity }) => (ids.has(miner.id) ? { id: miner.id, q: quantity } : { m: miner, q: quantity })),
@@ -68,13 +69,14 @@ export async function decodeShare(s: string, catalog: Miner[] = MINERS): Promise
     if (kind === 'z') bytes = await pipe(bytes, new DecompressionStream('deflate-raw'));
     else if (kind !== 'j') return null;
     const payload = JSON.parse(new TextDecoder().decode(bytes)) as Payload;
-    if (payload?.v !== 1 || !payload.c || !Array.isArray(payload.c.miners)) return null;
+    if ((payload?.v !== 1 && payload?.v !== 2) || !payload.c || !Array.isArray(payload.c.miners)) return null;
     const miners = payload.c.miners.flatMap((entry) => {
       if ('m' in entry) return [{ miner: entry.m, quantity: entry.q }];
       const miner = catalog.find((m) => m.id === entry.id);
       return miner ? [{ miner, quantity: entry.q }] : [];
     });
-    return { config: { ...defaultConfig, ...payload.c, miners }, params: payload.p, growthOverride: payload.g };
+    const config: FarmConfig = { ...defaultConfig, ...payload.c, miners };
+    return { config: payload.v === 1 ? adoptSolarCapexDefault(config) : config, params: payload.p, growthOverride: payload.g };
   } catch {
     return null;
   }

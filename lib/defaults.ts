@@ -60,3 +60,16 @@ export const defaultConfig: FarmConfig = {
     hourlyMaintenanceCostUsd: 35,
   },
 };
+
+/**
+ * A farm saved or shared before solar CAPEX was counted by default carries the
+ * old default (`includeCommissioningInCapex: false`), which in nearly every
+ * case nobody chose. Reading one adopts the new default, so it does not keep
+ * the solar savings without the solar cost. The switch on the Energy tab still
+ * turns it off, and a farm saved after this keeps what its owner set.
+ */
+export function adoptSolarCapexDefault(config: FarmConfig): FarmConfig {
+  if (!config.solar || config.solar.includeCommissioningInCapex !== false) return config;
+  return { ...config, solar: { ...config.solar, includeCommissioningInCapex: true } };
+}
+

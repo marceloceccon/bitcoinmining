@@ -4,7 +4,7 @@ import { create } from 'zustand';
 import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware';
 import { recommendCoolingSelections } from '@/lib/cooling';
 import { DRY_COOLERS, AIR_FANS, MINERS } from '@/lib/catalog';
-import { defaultConfig } from '@/lib/defaults';
+import { adoptSolarCapexDefault, defaultConfig } from '@/lib/defaults';
 import { DEFAULT_PRESET_ID, buildPresetConfig, getPreset, type PresetId } from '@/lib/presets';
 import type { FarmConfig, FarmMiner, ElectricalConfig, CoolingConfig, SolarConfig, RegionalConfig, PayoutScheme, LaborConfig, TemperatureConfig, InfrastructureType, ImportTaxConfig, MaintenanceLaborConfig, DryCoolerModel, AirFanModel } from '@/types';
 
@@ -96,7 +96,18 @@ function refreshMiners(config: FarmConfig): FarmConfig {
 }
 
 export const FARM_STORAGE_KEY = 'mf-farm';
-const FARM_STORAGE_VERSION = 1;
+/** 2: solar CAPEX counted by default (farms saved under 1 adopt that default when read) */
+export const FARM_STORAGE_VERSION = 2;
+
+type SavedFarm = Partial<Pick<FarmStore, 'config' | 'coolingOverridden'>>;
+
+/** Bring a saved farm up to the current version. Unknown older shapes are dropped rather than half-loaded. */
+export function migrateSavedFarm(persisted: unknown, version: number): SavedFarm {
+  const saved = (persisted ?? {}) as SavedFarm;
+  if (version === FARM_STORAGE_VERSION) return saved;
+  if (version === 1 && saved.config && saved.config.solar) return { ...saved, config: adoptSolarCapexDefault(saved.config) };
+  return version === 1 ? saved : {};
+}
 
 export const useFarmStore = create<FarmStore>()(persist((set, get) => ({
   // A fresh visit starts from a realistic farm, not an empty one.
@@ -271,8 +282,7 @@ export const useFarmStore = create<FarmStore>()(persist((set, get) => ({
   version: FARM_STORAGE_VERSION,
   storage: createJSONStorage(() => safeStorage),
   partialize: (state) => ({ config: state.config, coolingOverridden: state.coolingOverridden }),
-  // Unknown older shapes are dropped rather than half-loaded
-  migrate: (persisted, version) => (version === FARM_STORAGE_VERSION ? (persisted as Partial<FarmStore>) : {}),
+  migrate: (persisted, version) => migrateSavedFarm(persisted, version) as Partial<FarmStore>,
   merge: (persisted, current) => {
     const p = (persisted ?? {}) as Partial<Pick<FarmStore, 'config' | 'coolingOverridden'>>;
     if (!p.config || !Array.isArray(p.config.miners)) return current;
