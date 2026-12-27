@@ -133,14 +133,23 @@ panels = ceil(panel_slots / 42)          (20-, 30- or 42-slot panel)
 
 ### Steel Racks
 
+One **rack unit** is one bay of long-span steel shelving: two end frames with 2.4 m of shelf between them, 2.0 m high and 0.6 m deep, a standard size (`data/siteEquipment.json`, `shelving_bay`, with its source). Miners stand side by side on the shelves and blow through the bay.
+
 ```
-rack_units = ceil(total_miners / 50)
-rack_cost = rack_units * $700
+per_shelf = floor(2.4 m / (miner_width + 30 mm))
+shelves   = floor((2.0 m - 150 mm) / (miner_height + 60 mm))
+capacity  = per_shelf * shelves                 (at least 1)
+
+rack_units = bays needed to shelve every miner  (one model: ceil(quantity / capacity))
+rack_cost  = rack_units * $700
 ```
 
-- **50 miners per rack** is based on standard 42U open-frame server racks with 1.2U spacing per miner.
-- **$700** is the cost of a heavy-duty industrial rack (not consumer-grade).
-- The to-scale model (section 23) checks this figure against real sizes: a 42U frame holds about 10 current air-cooled units, so the twin draws the 50 as an open shelving bay and says so.
+- **Capacity follows the miner's size**, from the sourced dimensions in `data/minerDimensions.json`. Examples: 50 of the common 195 mm air-cooled chassis (Antminer S19 and S21, ten across on five shelves), 45 of the wider S21 XP and S23, 66 of the S21 XP Hyd, 48 of a 2U 19-inch hydro unit, 36 of the S23 Immersion. A miner outside the catalog counts as the reference chassis of its cooling class (S21 for air, S21 XP Hyd for liquid).
+- **Mixed farms** fill bays in the order the miners are listed. Each shelf carries one model and takes that model's spacing; the next model starts on the next shelf up while the bay has the height, and otherwise in a new bay. Three single hobby miners therefore share one bay.
+- **The clearances are this model's allowances, not sourced figures:** 30 mm between neighbours, 60 mm for the shelf deck and the air above each unit, 150 mm under the lowest shelf, and nothing above the 2.0 m frame so every shelf is served from the floor. They live in `lib/racking.ts`; the 3D twin (section 23) draws the same plan, so the bays priced are the bays shown.
+- **$700** is the engine's allowance for one heavy-duty bay with its decks and anchoring. It is not tied to a quote.
+- Until December 2026 the engine counted a flat 50 miners per rack and this section called the rack a 42U server rack, which holds about 10 air-cooled units. The 50 was right for a shelving bay of this size and the common chassis; the description was wrong, and the count ignored the miner's size.
+- Limits: the 19-inch hydro units are counted on the same shelving, not in the cabinets some makers sell for them, and shelf loads are not checked (a long-span level is rated far above ten air-cooled miners).
 
 ### Shipping Containers
 
@@ -149,9 +158,9 @@ containers = ceil(total_miners / 250)
 container_cost = containers * $6,000
 ```
 
-- **250 miners per 20ft container** accounts for rack space, airflow corridors, and electrical panel area.
+- **250 miners per 20ft container** accounts for shelving, airflow corridors, and electrical panel area. This count is a flat figure, the same for every model.
 - **$6,000** includes: bare 20ft ISO container, steel flooring reinforcement, spray foam insulation, basic electrical panel, ultra-white reflective exterior paint, and averaged domestic transport.
-- Racks are still needed inside containers — container cost is additive to rack cost.
+- Containers are fitted with the same shelving, so the rack units above are counted and priced in both housing types, and the container cost is added to them. The five bays that 250 of the common chassis need are the shelving of one container: 60 m of shelf either way (five bays of five 2.4 m shelves; two 5 m walls of six shelves).
 - The to-scale model (section 23) checks the 250 against real sizes: 240 Antminer S21 XP fit at its clearances, and 384 of the smaller S21 XP Hyd.
 
 ---
@@ -746,6 +755,7 @@ First-party and external traffic use separate buckets. Over the limit the respon
 | Solar mean day | Half sine over 12 h | Decides how much is used directly and how much is exported; clouds and trackers change the shape |
 | Pool revenue = expected value | PPS equivalent | PPLNS farms see higher variance |
 | Copper cable weight at AWG 6 | 4 kg/100m | Simplified; depends on insulation type |
+| Shelving bay and its clearances | 2.4 m × 2.0 m bay; 30 mm between miners, 60 mm per shelf, 150 mm under the lowest | Sets miners per rack unit (50 of the common chassis); a tighter or looser fit moves rack cost and rack labor in proportion |
 
 ---
 
@@ -812,7 +822,7 @@ First-party and external traffic use separate buckets. Over the limit the respon
 
 ## 23. 3D Twin: the Physical Layer
 
-The homepage hero and the `/farm` route draw the configured farm to scale. Everything they need beyond the calculator's own numbers lives in `lib/twin/` and two data files. This layer **reads** the engine and never feeds it: no cost, yield or sizing figure above depends on it, and the golden fixtures (section 22) are unchanged by it. Where real sizes disagree with an engine constant, the twin draws the engine's count anyway and reports the difference as a finding.
+The homepage hero and the `/farm` route draw the configured farm to scale. Everything they need beyond the calculator's own numbers lives in `lib/twin/` and two data files. This layer **reads** the engine and never feeds it: no cost, yield or sizing figure above depends on `lib/twin/`. The engine and the twin share one thing, kept outside `lib/twin/`: the miner dimensions (`lib/minerDimensions.ts`) and the shelving-bay rule (`lib/racking.ts`) from which the engine counts rack units (section 3) and the twin draws them. Where real sizes disagree with an engine constant, the twin draws the engine's count anyway and reports the difference as a finding.
 
 ### Sources
 
@@ -820,17 +830,17 @@ The homepage hero and the `/farm` route draw the configured farm to scale. Every
 |---|---|---|
 | Miner length × width × height (and coolant flow for liquid units) | `data/minerDimensions.json` | Maker manuals, spec sheets and product pages, one row per catalog miner. Each row carries `basis`, `source` and `as_of`. See `data/README.md`. |
 | 20 ft container, inside and out | `data/siteEquipment.json` | ISO 668 figures from a shipping line's container specification |
-| 42U rack | `data/siteEquipment.json` | EIA-310 (44.45 mm per U, 482.6 mm panel) and one maker's enclosure datasheet |
+| Shelving bay (2.4 m × 2.0 m × 0.6 m) | `data/siteEquipment.json` | A maker's long-span shelving page: standard lengths, heights and depths. The engine counts rack units from it too (section 3). |
 | Transformer envelopes, one per engine rating | `data/siteEquipment.json` | A maker's pole-mount and pad-mount catalogs. The engine prices a rating, not a product, so these are typical envelopes. |
 | 400 W PV module | `data/siteEquipment.json` | A maker's datasheet |
 | Fans and dry coolers | `data/airFans.json`, `data/dryCoolers.json` | Already in the catalog the engine uses |
 
 ### Arrangement (this model's assumptions)
 
-The engine fixes how many units go in a container (250) or a rack (50), not how they stand. The twin has to choose, and `ALLOWANCE` in `lib/twin/physical.ts` holds every number it chose:
+The engine fixes how many units go in a container (250) and how its shelving bays are filled (section 3). The rest the twin has to choose, and `ALLOWANCE` in `lib/twin/physical.ts` holds every number it chose:
 
 - **Container:** two shelf walls along the long sides, both exhausting outward through the long walls, a service aisle between them, louvred intake at both ends. 30 mm between miners, 60 mm between shelf levels, 150 mm under the lowest shelf, a 200 mm exhaust plenum, 450 mm kept clear at each end. An aisle under 0.6 m is flagged.
-- **Racks:** open shelving bays sized for the engine's 50 units within a 2.0 m reach, in lines with alternating exhaust direction (hot and cold aisles 1.2 m wide), inside a room drawn as an outline because the engine prices no building. Exhaust fans stand on a frame on the room's front edge.
+- **Racks:** the engine's own shelving bays, filled by its rack plan (`planRacks` in `lib/racking.ts`), one model per shelf. The twin adds only where the bays stand: in lines with alternating exhaust direction (hot and cold aisles 1.2 m wide), inside a room drawn as an outline because the engine prices no building. Exhaust fans stand on a frame on the room's front edge. A bay's shelves are drawn as deep as its longest miner needs, 0.6 m at least.
 - **Yard:** transformers on the grid side with 1.5 m clearance, dry coolers on the far side 1.5 m apart, containers 3.0 m apart in rows.
 - **Hemisphere:** the site's front faces the equator. The sun is placed from latitude, day of year and solar hour (`lib/twin/sun.ts`, the NOAA solar calculator's formulas; good to a fraction of a degree, which lights a scene and is not a shading study).
 
@@ -840,12 +850,11 @@ The engine fixes how many units go in a container (250) or a rack (50), not how 
 
 | Finding | What it compares |
 |---|---|
-| `container-capacity` / `rack-overflow` | Engine units per container or rack against what the shelf walls hold at the clearances above. Units that do not fit are drawn where they would have to go, in the warning colour. |
+| `container-capacity` | The engine's 250 per container against what the two shelf walls hold at the clearances above. Units that do not fit are drawn where they would have to go, in the warning colour. Bays cannot overflow: they are filled by the plan that counts them. |
 | `aisle-width` | The walkway left between the two shelf walls against 0.6 m |
 | `fan-fit` | Exhaust fans against the wall length available to mount them |
 | `airflow-short`, `dry-cooler-short` | Installed airflow or derated dry-cooler capacity against the engine's requirement (auto-sizing covers both, so normally only after a manual cooling selection) |
 | `fan-oversize` | Installed airflow more than 5× the requirement: the engine always picks its largest fan |
-| `rack-42u` | The engine's 50 per rack against what a 42U frame holds of that model |
 | `immersion-tanks` | Immersion units are drawn on shelves; the engine prices no tanks |
 | `dimensions-borrowed` | A model whose size was borrowed from a sibling or its class |
 | `solar-area`, `draw-cap` | The land the engine's solar figure takes, against the farm's own pad; and sites too large to draw unit by unit |

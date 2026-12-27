@@ -656,12 +656,15 @@
             "description": "* Total copper cable cost (USD)"
           },
           "cableCost": {
+            "type": "number"
+          },
+          "rackUnits": {
             "type": "number",
-            "description": "* Rack hardware cost (USD, 0 if using containers)"
+            "description": "Rack units priced: 2.4 m bays of steel shelving, counted from each miner model's dimensions (50 of the common air-cooled chassis per bay). Containers are fitted with the same shelving."
           },
           "rackCost": {
             "type": "number",
-            "description": "* Container hardware cost (USD, 0 if using racks)"
+            "description": "Shelving cost (USD): rackUnits × $700, charged for open racks and for the shelving inside containers"
           },
           "containerCost": {
             "type": "number",
@@ -734,6 +737,7 @@
           "transformerKva",
           "transformerCost",
           "cableCost",
+          "rackUnits",
           "rackCost",
           "containerCost",
           "coolingCost",
@@ -795,12 +799,15 @@
                 "description": "* Total copper cable cost (USD)"
               },
               "cableCost": {
+                "type": "number"
+              },
+              "rackUnits": {
                 "type": "number",
-                "description": "* Rack hardware cost (USD, 0 if using containers)"
+                "description": "Rack units priced: 2.4 m bays of steel shelving, counted from each miner model's dimensions (50 of the common air-cooled chassis per bay). Containers are fitted with the same shelving."
               },
               "rackCost": {
                 "type": "number",
-                "description": "* Container hardware cost (USD, 0 if using racks)"
+                "description": "Shelving cost (USD): rackUnits × $700, charged for open racks and for the shelving inside containers"
               },
               "containerCost": {
                 "type": "number",
@@ -873,6 +880,7 @@
               "transformerKva",
               "transformerCost",
               "cableCost",
+              "rackUnits",
               "rackCost",
               "containerCost",
               "coolingCost",

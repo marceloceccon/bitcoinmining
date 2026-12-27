@@ -3,7 +3,7 @@
 // Figures come from the engine and catalogs so the copy can't drift from the code.
 import Link from "next/link";
 import { MINERS, DRY_COOLERS } from "@/lib/catalog";
-import { CONTAINER_MINERS_CAPACITY, RACK_MINERS_CAPACITY } from "@/lib/calculations";
+import { CONTAINER_MINERS_CAPACITY } from "@/lib/calculations";
 
 export default function SeoContent() {
   return (
@@ -119,7 +119,8 @@ export default function SeoContent() {
             </li>
             <li>
               <strong className="text-fg">Rack cost</strong> &mdash; Mining
-              racks calculated at {RACK_MINERS_CAPACITY} miners per rack
+              shelving bays counted from the size of each miner model: 50 of
+              the common air-cooled chassis per 2.4 m bay
             </li>
             <li>
               <strong className="text-fg">Container cost</strong> &mdash;

@@ -6,7 +6,8 @@
  */
 import type { FarmConfig } from '@/types';
 import type { FarmReport } from '@/lib/farmReport';
-import { CONTAINER_MINERS_CAPACITY, RACK_MINERS_CAPACITY } from '@/lib/calculations';
+import { CONTAINER_MINERS_CAPACITY } from '@/lib/calculations';
+import { planRacks, rackRows } from '@/lib/racking';
 import { autoSelectTransformer } from '@/lib/transformerData';
 import { coolingHeatLoadKw } from '@/lib/cooling';
 
@@ -19,6 +20,9 @@ export const MAX_COOLERS_DRAWN = 3;
 
 export interface SchematicInput {
   totalMiners: number;
+  /** Rack units the engine prices (shelving bays), and how full the first few are, 0–1 */
+  racks: number;
+  rackFill: number[];
   totalPowerKw: number;
   infrastructure: FarmConfig['infrastructureType'];
   transformer: { kvaRating: number; quantity: number } | null;
@@ -71,10 +75,13 @@ const WIRE_Y = 125;
 
 export function schematicInputFromFarm(config: FarmConfig, report: FarmReport): SchematicInput {
   const totalMiners = config.miners.reduce((n, m) => n + m.quantity, 0);
+  const plan = planRacks(rackRows(config.miners), MAX_HOUSING_DRAWN);
   const tx = autoSelectTransformer(report.metrics.transformerKva);
   const sum = (sel: { quantity: number }[] | undefined) => (sel ?? []).reduce((n, s) => n + s.quantity, 0);
   return {
     totalMiners,
+    racks: plan.bays,
+    rackFill: plan.drawn.map((fills) => Math.min(1, fills.reduce((sum, fill) => sum + fill.count / fill.fit.capacity, 0))),
     totalPowerKw: report.totalPowerKw,
     infrastructure: config.infrastructureType,
     transformer: tx ? { kvaRating: tx.model.kva_rating, quantity: tx.quantity } : null,
@@ -91,8 +98,8 @@ const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
 function housingUnits(input: SchematicInput): { units: HousingUnit[]; label: string } {
   const containers = input.infrastructure === 'containers';
-  const capacity = containers ? CONTAINER_MINERS_CAPACITY : RACK_MINERS_CAPACITY;
-  const count = Math.max(1, Math.ceil(input.totalMiners / capacity));
+  const capacity = CONTAINER_MINERS_CAPACITY;
+  const count = Math.max(1, containers ? Math.ceil(input.totalMiners / capacity) : input.racks);
   const drawn = Math.min(count, MAX_HOUSING_DRAWN);
   const areaX = 330;
   const areaW = 230;
@@ -104,13 +111,15 @@ function housingUnits(input: SchematicInput): { units: HousingUnit[]; label: str
     const isGroup = count > MAX_HOUSING_DRAWN && i === drawn - 1;
     const minersBefore = i * capacity;
     const inThis = isGroup ? capacity : Math.min(capacity, Math.max(0, input.totalMiners - minersBefore));
+    // A bay's capacity depends on what stands in it, so the engine's rack plan says how full each is.
+    const rackFill = isGroup ? 1 : (input.rackFill[i] ?? 0);
     units.push({
       key: `housing-${i}`,
       x: areaX + i * (width + gap),
       y: WIRE_Y - height / 2,
       width,
       height,
-      fill: input.totalMiners === 0 ? 0 : inThis / capacity,
+      fill: input.totalMiners === 0 ? 0 : containers ? inThis / capacity : rackFill,
       groupCount: isGroup ? count - (MAX_HOUSING_DRAWN - 1) : undefined,
     });
   }
@@ -145,7 +154,7 @@ export function layoutSchematic(input: SchematicInput): SchematicLayout {
   const { units, label } = housingUnits(input);
   const coolers = coolerUnits(input);
   const tx = input.transformer;
-  const racks = Math.max(1, Math.ceil(input.totalMiners / RACK_MINERS_CAPACITY));
+  const racks = Math.max(1, input.racks);
   const heatKw = input.airHeatKw + input.hydroHeatKw;
   const mw = input.totalPowerKw / 1000;
 

@@ -6,7 +6,7 @@
  */
 import type { FarmConfig } from '@/types';
 import { formatNumber } from '@/lib/utils';
-import { ALLOWANCE, CONTAINER, RACK_42U, minerDimensions, rack42uCapacity, rackBayShape } from './physical';
+import { ALLOWANCE, CONTAINER, minerDimensions } from './physical';
 import type { Finding, SiteLayout } from './types';
 
 const cm = (metres: number) => `${formatNumber(Math.abs(metres) * 100)} cm`;
@@ -28,23 +28,14 @@ export function siteFindings(config: FarmConfig, layout: Omit<SiteLayout, 'findi
     const overflow = overflowing.reduce((total, unit) => total + unit.overflow, 0);
     const first = overflowing[0];
     const name = first.grids.find((grid) => grid.overflow)?.minerName ?? farm[0].miner.name;
-    findings.push(
-      first.kind === 'container'
-        ? {
-            id: 'container-capacity',
-            severity: 'warn',
-            title: `${formatNumber(overflow)} miners do not fit their containers`,
-            detail: `A 20 ft container holds ${formatNumber(first.physicalCapacity)} × ${name} on two shelf walls with ${mm(ALLOWANCE.minerSideGap)} between units and ${mm(ALLOWANCE.shelfGap)} per shelf. The calculator fills each container with up to ${first.engineCapacity}; the rest are drawn above the roof line.`,
-            keys: overflowing.map((unit) => unit.key),
-          }
-        : {
-            id: 'rack-overflow',
-            severity: 'warn',
-            title: `${formatNumber(overflow)} miners do not fit their rack bays`,
-            detail: `A bay is sized for ${first.engineCapacity} of its first model. A bay that mixes models of different sizes runs out of shelf; the rest are drawn above it.`,
-            keys: overflowing.map((unit) => unit.key),
-          },
-    );
+    // Only containers can overflow: bays are filled by the engine's own rack plan.
+    findings.push({
+      id: 'container-capacity',
+      severity: 'warn',
+      title: `${formatNumber(overflow)} miners do not fit their containers`,
+      detail: `A 20 ft container holds ${formatNumber(first.physicalCapacity)} × ${name} on two shelf walls with ${mm(ALLOWANCE.minerSideGap)} between units and ${mm(ALLOWANCE.shelfGap)} per shelf. The calculator fills each container with up to ${first.engineCapacity}; the rest are drawn above the roof line.`,
+      keys: overflowing.map((unit) => unit.key),
+    });
   }
   const narrow = housing.filter((unit) => unit.aisle !== null && unit.aisle < ALLOWANCE.minAisle);
   if (narrow.length > 0) {
@@ -100,21 +91,6 @@ export function siteFindings(config: FarmConfig, layout: Omit<SiteLayout, 'findi
   }
 
   // ---- Where a reported figure rests on a simplification
-  if (layout.infrastructure === 'racks') {
-    const first = farm[0].miner;
-    const dims = minerDimensions(first);
-    const capacity = rack42uCapacity(dims);
-    if (capacity < housing[0]?.engineCapacity) {
-      const bay = rackBayShape(dims);
-      findings.push({
-        id: 'rack-42u',
-        severity: 'info',
-        title: `A 42U rack holds ${formatNumber(capacity)} of these, not ${housing[0].engineCapacity}`,
-        detail: `The calculator prices one rack per ${housing[0].engineCapacity} miners. On shelves in a 42U frame (${formatNumber(RACK_42U.usableHeight, 2)} m of rail, ${mm(RACK_42U.opening)} between rails) ${first.name} fits ${formatNumber(capacity)}. The twin draws shelving bays ${formatNumber(bay.length, 1)} m long and ${formatNumber(bay.height, 1)} m high, which do hold ${housing[0].engineCapacity}.`,
-        keys: housing.map((unit) => unit.key),
-      });
-    }
-  }
   const immersion = farm.filter(({ miner }) => miner.cooling === 'immersion').map(({ miner }) => miner.name);
   if (immersion.length > 0) {
     findings.push({

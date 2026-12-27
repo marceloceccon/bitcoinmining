@@ -7,10 +7,8 @@ import Input from "./ui/Input";
 import Tooltip from "./ui/Tooltip";
 import { useFarmStore } from "@/lib/store";
 import { formatUsd, formatNumber } from "@/lib/utils";
-import {
-  RACK_MINERS_CAPACITY,
-  CONTAINER_MINERS_CAPACITY,
-} from "@/lib/calculations";
+import { CONTAINER_MINERS_CAPACITY } from "@/lib/calculations";
+import { rackUnits } from "@/lib/racking";
 
 export default function LaborCosts() {
   const { config, updateLabor, updateMaintenanceLabor } = useFarmStore();
@@ -21,7 +19,7 @@ export default function LaborCosts() {
     const totalMiners = miners.reduce((sum, { quantity }) => sum + quantity, 0);
     if (totalMiners === 0) return null;
 
-    const racksNeeded = Math.ceil(totalMiners / RACK_MINERS_CAPACITY);
+    const racksNeeded = rackUnits(miners);
     const containersNeeded = Math.ceil(totalMiners / CONTAINER_MINERS_CAPACITY);
 
     const minerHours = totalMiners * labor.manHoursPerMiner;
@@ -93,7 +91,7 @@ export default function LaborCosts() {
       label: "Man hours per rack",
       step: "0.5",
       tooltip:
-        "Labor hours to assemble and anchor a 42U open-frame rack, run overhead cable management, install a PDU, and label all circuits. Typical range: 2–6 hours.",
+        "Labor hours to assemble and anchor one 2.4 m bay of steel shelving, run overhead cable management, install a PDU, and label all circuits. Typical range: 2–6 hours.",
     },
     {
       key: "manHoursPerContainer",

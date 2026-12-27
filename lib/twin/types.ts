@@ -9,6 +9,10 @@
  * compass direction half round instead, which is the same geometry.
  */
 
+import type { CoolingClass, DimensionBasis, MinerDimensions } from '@/lib/minerDimensions';
+
+export type { CoolingClass, DimensionBasis, MinerDimensions };
+
 export type V3 = readonly [number, number, number];
 
 /** A box turned about the vertical axis. `size` is [x, y, z] before the turn. */
@@ -19,33 +23,6 @@ export interface Placed {
   /** Radians about y; 0 leaves the box's local +z pointing to the front */
   yaw: number;
 }
-
-/** How a dimension was obtained */
-export type DimensionBasis =
-  /** The maker's own manual, datasheet or product page for this model */
-  | 'spec'
-  /** A third-party listing for this exact model */
-  | 'reseller'
-  /** The maker's document for a sibling in the same series */
-  | 'family'
-  /** Nothing published: borrowed from the reference model of its class */
-  | 'estimate';
-
-export interface MinerDimensions {
-  /** Front to back, along the airflow, metres */
-  length: number;
-  width: number;
-  height: number;
-  basis: DimensionBasis;
-  source: string;
-  /** The model the figures were borrowed from, for `family` and `estimate` */
-  borrowedFrom?: string;
-  /** Coolant flow per unit the maker asks for, litres per minute [min, max] */
-  coolantLpm?: readonly [number, number];
-}
-
-/** How the engine cools a miner: `watercooled` units get dry coolers, the rest get fans */
-export type CoolingClass = 'air' | 'liquid';
 
 /**
  * A block of identical miners on one shelf wall. The renderer instances them:
@@ -77,11 +54,11 @@ export interface HousingUnit extends Placed {
   index: number;
   cooling: CoolingClass | 'mixed';
   miners: number;
-  /** The engine's capacity constant for this kind of unit */
+  /** What the engine counts this unit for: its 250 per container, or the bay's capacity for its first model */
   engineCapacity: number;
-  /** How many of its first miner model the shelf walls hold at the twin's clearances */
+  /** How many of its first miner model the shelves hold at the twin's clearances */
   physicalCapacity: number;
-  /** Miners the walls have no room for */
+  /** Miners the shelf walls have no room for. Bays are filled by the engine's own rack plan, so only a container can have any. */
   overflow: number;
   /** Miner power plus its parasitic share, kW */
   powerKw: number;

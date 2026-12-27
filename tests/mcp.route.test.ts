@@ -34,9 +34,9 @@ describe('POST /api/mcp (JSON-RPC over Streamable HTTP)', () => {
       arguments: { miners: [{ id: 's21-xp', quantity: 100 }], electricityPriceKwh: 0.05, infrastructure: 'containers' },
     });
     expect(result.isError).toBeFalsy();
-    expect(result.structuredContent.metrics.totalCapex).toBeCloseTo(435429, 0);
+    expect(result.structuredContent.metrics.totalCapex).toBeCloseTo(436279, 0);
     expect(result.structuredContent.assumptions.market.isLive).toBe(false); // unit tests run offline
-    expect(result.content[0].text).toMatch(/CAPEX \$435,429/);
+    expect(result.content[0].text).toMatch(/CAPEX \$436,279/);
   });
 
   it('invalid arguments come back as a tool error, not a crash', async () => {

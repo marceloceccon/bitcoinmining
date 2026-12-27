@@ -8,8 +8,8 @@
 | `dryCoolers.json` | Dry coolers for hydro/immersion loops (kW at 35 °C, cost, deploy hours) |
 | `airFans.json` | Exhaust fans for air-cooled farms (airflow, power, cost) |
 | `updates.json` | When each catalog was last refreshed, plus a one-line note |
-| `minerDimensions.json` | Physical size of every miner in `miners.json`, for the 3D twin only (below) |
-| `siteEquipment.json` | Container, 42U rack, transformer and PV module envelopes, for the 3D twin only |
+| `minerDimensions.json` | Physical size of every miner in `miners.json`: the 3D twin draws to it and the engine counts shelving from it (below) |
+| `siteEquipment.json` | Container, shelving bay, transformer and PV module envelopes. The 3D twin draws them; the engine counts rack units from the shelving bay |
 
 ## Miner fields (schema v2)
 
@@ -47,7 +47,7 @@ The table has no maker's sheet on file. One value in it is derived, not copied:
 
 ## Physical dimensions (3D twin)
 
-`minerDimensions.json` and `siteEquipment.json` feed the to-scale model in `lib/twin/` and nothing else: no price, yield or sizing figure reads them (ARCHITECTURE.md, section 23).
+`minerDimensions.json` and `siteEquipment.json` feed the to-scale model in `lib/twin/` (ARCHITECTURE.md, section 23). One engine figure reads them too: the number of rack units, which follows from each miner's width and height and the size of the shelving bay (ARCHITECTURE.md, section 3). A wrong width or height in a row therefore moves rack cost and rack labor for that model, and nothing else.
 
 One row per miner id, in millimetres, `length_mm` along the airflow:
 
@@ -61,6 +61,6 @@ One row per miner id, in millimetres, `length_mm` along the airflow:
 
 At 2026-12-26: 74 rows are `spec`, 4 `family`, 2 `reseller` and 10 `estimate`. The twin lists every borrowed size among its findings. `tests/twin.data.test.ts` checks that every catalog miner has a row, every row has a source, and no source is a site whose terms forbid reuse.
 
-`siteEquipment.json` holds the 20 ft container (ISO 668, inside and outside), the 42U rack (EIA-310), one transformer envelope for each rating the engine can select, and a 400 W PV module, each with its source document.
+`siteEquipment.json` holds the 20 ft container (ISO 668, inside and outside), one bay of long-span shelving (2400 × 2000 × 600 mm, standard sizes from a maker's page), one transformer envelope for each rating the engine can select, and a 400 W PV module, each with its source document. The shelving bay is the engine's rack unit: `lib/racking.ts` counts how many miners of each size it holds, so changing its size changes rack cost and rack labor.
 
 To add a miner: add its row to `miners.json`, then a row here from the maker's document. Without one the twin borrows the reference model of its cooling class and says so.

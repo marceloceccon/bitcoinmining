@@ -9,6 +9,7 @@ import {
   requiredAirflowM3h,
 } from '@/lib/cooling';
 import { autoSelectTransformer } from '@/lib/transformerData';
+import { rackUnits } from '@/lib/racking';
 
 // Constants
 /** Average Gregorian month (365.25 / 12). Revenue and electricity use the same month. */
@@ -39,8 +40,8 @@ export function getEffectiveClimate(config: FarmConfig): LocationData {
 }
 
 // Infrastructure constants
-export const RACK_COST_USD = 700;            // cost per rack unit (steel rack for 50 miners)
-export const RACK_MINERS_CAPACITY = 50;      // miners per rack unit
+/** Cost of one rack unit: a 2.4 m bay of long-span steel shelving. How many miners it holds depends on their size (lib/racking.ts). */
+export const RACK_COST_USD = 700;
 export const CONTAINER_BASE_COST_USD = 6000; // bare 20ft container + steel flooring + foam insulation + basic electrical + ultra-white paint + averaged transport
 export const CONTAINER_MINERS_CAPACITY = 250; // max miners per 20ft container
 
@@ -155,16 +156,25 @@ export function calculateCableCost(config: FarmConfig): number {
 }
 
 /**
+ * Rack units the farm's miners need: bays of shelving, counted from each
+ * model's own size. Fifty of the common air-cooled chassis fill one bay; the
+ * rule and its allowances are in lib/racking.ts. Containers are fitted with
+ * the same shelving, so both housing types count it the same way.
+ */
+export function calculateRackUnits(config: FarmConfig): number {
+  return rackUnits(config.miners);
+}
+
+/**
  * Calculate rack/container costs based on selected infrastructure type.
  *
- * Racks:     $700 per 50 miners (rack units only)
- * Containers: $6,000 per 20ft container (shell) + $700 per 50 miners (rack space inside)
+ * Racks:      $700 per rack unit (one shelving bay)
+ * Containers: $6,000 per 20ft container (shell) + $700 per rack unit of shelving inside
  *             Each container holds up to 250 miners.
  */
 export function calculateInfrastructureCost(config: FarmConfig): { rack: number; container: number } {
   const totalMiners = config.miners.reduce((sum, { quantity }) => sum + quantity, 0);
-  const rackUnits = Math.ceil(totalMiners / RACK_MINERS_CAPACITY);
-  const rackCost = rackUnits * RACK_COST_USD;
+  const rackCost = calculateRackUnits(config) * RACK_COST_USD;
 
   if (config.infrastructureType === "containers") {
     const containersNeeded = Math.ceil(totalMiners / CONTAINER_MINERS_CAPACITY);
@@ -306,14 +316,14 @@ export function calculateSolarCapexInTotal(config: FarmConfig): number {
 
 /**
  * Calculate deployment labor and per-miner cable/breaker costs.
- * Rack and container counts use the same capacity constants as calculateInfrastructureCost.
+ * Rack and container counts are the ones calculateInfrastructureCost prices.
  * Container labor is only included when infrastructureType === "containers".
  */
 export function calculateLaborCapex(config: FarmConfig): { laborCost: number; cablesAndBreakers: number } {
   const totalMiners = config.miners.reduce((sum, { quantity }) => sum + quantity, 0);
   if (totalMiners === 0) return { laborCost: 0, cablesAndBreakers: 0 };
 
-  const rackUnits = Math.ceil(totalMiners / RACK_MINERS_CAPACITY);
+  const racks = calculateRackUnits(config);
   const {
     manHoursPerMiner,
     hourlyLaborCostUsd,
@@ -329,7 +339,7 @@ export function calculateLaborCapex(config: FarmConfig): { laborCost: number; ca
   let totalLaborHours =
     totalMiners * manHoursPerMiner +
     (needsTransformer ? manHoursPerTransformer : 0) +
-    rackUnits * manHoursPerRack;
+    racks * manHoursPerRack;
 
   if (config.infrastructureType === "containers") {
     const containersNeeded = Math.ceil(totalMiners / CONTAINER_MINERS_CAPACITY);
@@ -550,6 +560,7 @@ export function calculateFarmMetrics(config: FarmConfig): FarmMetrics {
     transformerKva,
     transformerCost,
     cableCost,
+    rackUnits: calculateRackUnits(config),
     rackCost,
     containerCost,
     coolingCost,

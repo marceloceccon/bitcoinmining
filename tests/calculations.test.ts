@@ -34,7 +34,6 @@ import {
   calculateMonthlyOpex,
   calculateFarmMetrics,
   RACK_COST_USD,
-  RACK_MINERS_CAPACITY,
   CONTAINER_BASE_COST_USD,
   CONTAINER_MINERS_CAPACITY,
 } from '@/lib/calculations';
@@ -364,6 +363,8 @@ describe('calculateCableCost', () => {
 // INFRASTRUCTURE COST — racks and containers
 // ════════════════════════════════════════════════════════════════════════
 
+// The fixture miner is not a catalog model, so it counts as the reference air-cooled
+// chassis: 50 per shelving bay. Per-model capacities are in tests/racking.test.ts.
 describe('calculateInfrastructureCost', () => {
   it('0 miners → $0 racks, $0 containers', () => {
     const result = calculateInfrastructureCost(makeFarmConfig());

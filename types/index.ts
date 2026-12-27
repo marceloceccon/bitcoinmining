@@ -213,6 +213,8 @@ export interface FarmMetrics {
   transformerKva: number;
   transformerCost: number;
   cableCost: number;
+  /** Rack units priced: bays of shelving, counted from each model's size (lib/racking.ts). Containers are fitted with them too. */
+  rackUnits: number;
   rackCost: number;
   containerCost: number;
   coolingCost: number;

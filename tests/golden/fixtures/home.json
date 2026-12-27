@@ -119,6 +119,7 @@
     "transformerKva": 2.10924,
     "transformerCost": 0,
     "cableCost": 76.9,
+    "rackUnits": 1,
     "rackCost": 700,
     "containerCost": 0,
     "coolingCost": 0,

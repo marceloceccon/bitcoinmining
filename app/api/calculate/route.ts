@@ -202,8 +202,8 @@ type FarmMetricsResponse = {
   transformerCost: number;
   /** Total copper cable cost (USD) */
   cableCost: number;
-  /** Rack hardware cost (USD, 0 if using containers) */
-  rackCost: number;
+  rackUnits: number; // Rack units priced: 2.4 m bays of steel shelving, counted from each miner model's dimensions (50 of the common air-cooled chassis per bay). Containers are fitted with the same shelving.
+  rackCost: number; // Shelving cost (USD): rackUnits × $700, charged for open racks and for the shelving inside containers
   /** Container hardware cost (USD, 0 if using racks) */
   containerCost: number;
   /** Cooling infrastructure cost (USD) */
