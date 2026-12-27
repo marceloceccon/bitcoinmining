@@ -9,6 +9,8 @@ import type { SiteLayout, V3 } from "@/lib/twin/types";
 import { readTokens, tokenPalette, type Palette } from "./palette";
 import { KeyLight } from "./rig";
 import SceneLabels from "./SceneLabels";
+import { useFinish } from "./shapes/finish";
+import SiteShapes from "./shapes/SiteShapes";
 import SiteScene from "./SiteScene";
 import TwinCanvas from "./TwinCanvas";
 
@@ -77,6 +79,8 @@ interface HeroTwinProps {
  */
 export default function HeroTwin({ layout, still, onReady, onFail }: HeroTwinProps) {
   const palette = usePagePalette();
+  // The same models as the full-screen farm, in the page's flat colours: nothing shines, and they follow the theme.
+  const finish = useFinish("page", palette);
   const model = useMemo(() => buildSceneModel(layout), [layout]);
   const labelHost = useRef<HTMLDivElement>(null);
   const { center, radius } = useMemo(() => {
@@ -100,7 +104,9 @@ export default function HeroTwin({ layout, still, onReady, onFail }: HeroTwinPro
       <HeroCamera layout={layout} still={still} />
       <hemisphereLight args={["#ffffff", palette.pad, 1.9]} />
       <KeyLight center={center} radius={radius} direction={LIGHT_DIRECTION} intensity={2.1} shadows />
-      <SiteScene layout={layout} model={model} palette={palette} still={still} labelHost={labelHost} coinRate={0} particleBudget={3200} />
+      {/* The containers' front wall and roof stay a tinted pane, as the page has no control to open them. */}
+      <SiteShapes layout={layout} model={model} finish={finish} cutaway ghost={palette.shellOpacity} still />
+      <SiteScene layout={layout} model={model} palette={palette} still={still} labelHost={labelHost} coinRate={0} particleBudget={3200} detail="shapes" />
     </TwinCanvas>
   );
 }
