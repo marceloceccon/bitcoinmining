@@ -20,6 +20,14 @@ export const PHASE_VOLTAGE = 220;
 /** Volts between two lines of the three-phase supply that gives 220 V to neutral (220 × √3 = 381, sold as 380) */
 export const LINE_VOLTAGE = 380;
 const SOLAR_PANEL_WATTS = 400;
+/**
+ * Share of its rated power a solar field delivers averaged over the year, when
+ * the config does not say. Between the 17.4 % IRENA reports for utility-scale
+ * plants commissioned worldwide in 2024 and the 24 % of the United States
+ * fleet (LBNL, Utility-Scale Solar). Sources in ARCHITECTURE.md section 5.
+ */
+export const DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT = 20;
+const SOLAR_CAPACITY_FACTOR_RANGE = [5, 40] as const;
 const SQM_PER_KW_INSTALLED = 10; // ground-mounted solar with inter-row spacing
 const SQM_TO_SQFT = 10.7639;
 
@@ -190,14 +198,29 @@ export function calculateCoolingCost(_config: FarmConfig): number {
 }
 
 /**
- * Calculate the installed solar capacity in kW (before injection rate)
+ * The capacity factor the solar field is sized with, as a fraction. A config
+ * without one (older saved farms, API clients) takes the default, and a value
+ * outside what a real plant reaches is held to the nearest bound.
+ */
+export function solarCapacityFactor(config: FarmConfig): number {
+  const given = config.solar.capacityFactorPercent;
+  const percent = typeof given === 'number' && Number.isFinite(given) ? given : DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT;
+  const [min, max] = SOLAR_CAPACITY_FACTOR_RANGE;
+  return Math.min(max, Math.max(min, percent)) / 100;
+}
+
+/**
+ * Installed solar capacity in kW (rated, before the injection rate).
+ *
+ * Coverage is a share of the farm's energy over the year, so the field has to
+ * deliver `power × coverage` on average. A field delivers its rating times its
+ * capacity factor on average, hence the division.
  */
 export function calculateSolarInstalledKw(config: FarmConfig): number {
   if (config.solar.coveragePercent === 0) return 0;
   const powerKw = calculateTotalPower(config);
-  const solarKwNeeded = powerKw * (config.solar.coveragePercent / 100);
-  // Solar needs 2x capacity for day/night averaging
-  return solarKwNeeded * 2;
+  const averageSolarKw = powerKw * (config.solar.coveragePercent / 100);
+  return averageSolarKw / solarCapacityFactor(config);
 }
 
 /**
@@ -223,11 +246,42 @@ export function calculateSolarAreaSqft(config: FarmConfig): number {
   return calculateSolarAreaSqm(config) * SQM_TO_SQFT;
 }
 
+export interface SolarSplit {
+  /** Share of the farm's energy that solar feeds straight into the miners, percent */
+  directPercent: number;
+  /** Share of the farm's energy generated above the farm's own draw and sent to the grid, percent */
+  exportedPercent: number;
+}
+
 /**
- * Effective solar coverage percent after injection rate tax
+ * How much of the covered energy the farm uses as it is generated, and how
+ * much it has to export.
+ *
+ * A farm draws the same power day and night; a solar field does not. The mean
+ * day is modelled as a half sine over 12 hours (the mean day length over a
+ * year at any latitude) whose area is the covered energy, so its midday peak
+ * is π × coverage × the farm's draw. While that curve is under the farm's draw
+ * everything is used directly; what rises above it is exported. Up to 31.8 %
+ * coverage (1/π) nothing is exported, and direct use can never pass half of
+ * the farm's energy, because half of the day is dark.
+ */
+export function calculateSolarSplit(config: FarmConfig): SolarSplit {
+  const coverage = Math.min(1, Math.max(0, config.solar.coveragePercent / 100));
+  if (coverage === 0) return { directPercent: 0, exportedPercent: 0 };
+  const peak = Math.PI * coverage; // midday output of the mean day, in units of the farm's draw
+  if (peak <= 1) return { directPercent: coverage * 100, exportedPercent: 0 };
+  const direct = 0.5 - Math.asin(1 / peak) / Math.PI + (peak / Math.PI) * (1 - Math.sqrt(1 - 1 / (peak * peak)));
+  return { directPercent: direct * 100, exportedPercent: (coverage - direct) * 100 };
+}
+
+/**
+ * Share of the farm's grid bill that solar removes, percent. Energy used
+ * directly counts in full; exported energy counts at the injection rate, which
+ * is the credit the utility gives for it.
  */
 export function calculateEffectiveSolarCoverage(config: FarmConfig): number {
-  return config.solar.coveragePercent * (config.solar.injectionRatePercent / 100);
+  const { directPercent, exportedPercent } = calculateSolarSplit(config);
+  return directPercent + exportedPercent * (config.solar.injectionRatePercent / 100);
 }
 
 /**
@@ -237,6 +291,17 @@ export function calculateSolarCapex(config: FarmConfig): number {
   if (config.solar.coveragePercent === 0) return 0;
   const solarInstallKw = calculateSolarInstalledKw(config);
   return solarInstallKw * config.solar.installationCostPerKw;
+}
+
+/**
+ * The part of the solar build that is inside the farm's total CAPEX: all of
+ * it, unless the config says the solar farm is paid for outside this project
+ * (`includeCommissioningInCapex: false`). A config that does not say is
+ * included, so that a farm cannot take the solar savings without the cost by
+ * leaving a field out.
+ */
+export function calculateSolarCapexInTotal(config: FarmConfig): number {
+  return config.solar.includeCommissioningInCapex === false ? 0 : calculateSolarCapex(config);
 }
 
 /**
@@ -386,7 +451,7 @@ export function calculateMaintenanceLaborOpex(config: FarmConfig): number {
 export interface MonthlyOpexBreakdown {
   /** Grid electricity after solar offset, including the tax adder */
   electricity: number;
-  /** Equipment maintenance: maintenanceOpexPercent of CAPEX per year, monthly */
+  /** Equipment maintenance: maintenanceOpexPercent of CAPEX (without the solar farm, which has its own rate) per year, monthly */
   maintenance: number;
   solarMaintenance: number;
   maintenanceLabor: number;
@@ -401,12 +466,14 @@ export function calculateMonthlyOpexBreakdown(config: FarmConfig, totalCapex: nu
   const monthlyKwh = calculateMonthlyKwh(config);
   const { electricityPriceKwh, taxAdderPercent } = config.regional;
 
-  // Electricity cost (injection rate reduces effective solar offset)
+  // Electricity cost: solar used directly counts in full, exported solar at the injection rate
   const effectiveSolarCoverage = calculateEffectiveSolarCoverage(config) / 100;
   const gridKwh = monthlyKwh * (1 - effectiveSolarCoverage);
   const electricity = gridKwh * electricityPriceKwh * (1 + taxAdderPercent / 100);
 
-  const maintenance = (totalCapex * (config.maintenanceOpexPercent / 100)) / 12;
+  // The solar farm has its own maintenance rate, so it is left out of the general one.
+  const maintainedCapex = Math.max(0, totalCapex - calculateSolarCapexInTotal(config));
+  const maintenance = (maintainedCapex * (config.maintenanceOpexPercent / 100)) / 12;
   const solarMaintenance = calculateMonthlySolarMaintenance(config);
   const maintenanceLabor = calculateMaintenanceLaborOpex(config);
 
@@ -452,10 +519,9 @@ export function calculateFarmMetrics(config: FarmConfig): FarmMetrics {
     return total + (miner.price_usd * quantity);
   }, 0);
 
-  // Solar CAPEX is only rolled into totalCapex when the user opts in via
-  // `includeCommissioningInCapex`. The raw `solarCapex` metric is always
-  // reported so downstream UIs can still show the standalone project cost.
-  const solarCapexInTotal = config.solar.includeCommissioningInCapex ? solarCapex : 0;
+  // Solar CAPEX is part of totalCapex unless the config says the solar farm is
+  // paid for outside this project. `solarCapex` is reported either way.
+  const solarCapexInTotal = calculateSolarCapexInTotal(config);
 
   // Import taxes on hardware components
   const tax = config.importTax;
@@ -495,6 +561,7 @@ export function calculateFarmMetrics(config: FarmConfig): FarmMetrics {
     airFanPowerKw,
     minerCost,
     importTaxCapex,
+    solarCapexInTotal,
     totalCapex,
     monthlyOpex,
     monthlySolarMaintenance,

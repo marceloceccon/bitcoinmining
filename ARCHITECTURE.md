@@ -288,28 +288,50 @@ Unit cost is hardware + deployment man-hours × hourly labor rate (+ plumbing an
 ### Installed Capacity
 
 ```
-solar_kW_installed = P_total (kW) * (coverage% / 100) * 2
+solar_kW_installed = P_total (kW) * (coverage% / 100) / (capacity_factor% / 100)
 ```
 
-The **2x multiplier** accounts for the day/night cycle: solar panels only generate during ~50% of the day, so 2x nameplate capacity is needed to offset a given percentage of 24/7 consumption on an annualized basis.
+Coverage is a share of the farm's energy over a year, so the field has to deliver `P_total × coverage` on average. A solar field delivers its rating times its **capacity factor** on average, so the rating is that average divided by the capacity factor.
+
+- Default **20%** (`DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT`), user-adjustable from 10 to 35% and held to 5–40% for API input. A config without the field (older saved farms, API clients) uses the default.
+- Reference values: utility-scale plants commissioned worldwide in 2024 averaged **17.4%** (IRENA, *Renewable Power Generation Costs in 2024*); the United States utility-scale fleet runs at about **24%** on an AC basis (LBNL, *Utility-Scale Solar*). Cloudy and high-latitude sites sit lower; desert sites with single-axis tracking reach 30% and more.
+- Until this was introduced the engine multiplied by 2, "for the day/night cycle". That is a capacity factor of 50%, which no plant reaches, and it undersized the field, its panel count, its area and its cost by a factor of about 2.5 at the new default.
+
+### Used Directly and Exported
+
+A farm draws the same power day and night; a solar field does not. `calculateSolarSplit` separates the covered energy into what the miners use as it is generated and what has to be exported:
+
+```
+peak          = π * coverage                      (midday output of the mean day, in units of the farm's draw)
+direct        = coverage                                             when peak <= 1
+              = 1/2 - asin(1/peak)/π + (peak/π) * (1 - sqrt(1 - 1/peak²))   otherwise
+exported      = coverage - direct
+```
+
+- The mean day is a half sine over **12 hours**, the mean day length over a year at any latitude, with an area equal to the covered energy.
+- Up to **31.8%** coverage (1/π) the midday peak stays under the farm's draw and nothing is exported. Direct use can never pass half of the farm's energy, because half of the day is dark: at 100% coverage 44.9% is used directly and 55.1% is exported.
+- The shape is that of a clear, fixed-tilt day. Clouds and trackers change it; the split is an estimate, not a yield study.
 
 ### Effective Coverage (Injection Rate)
 
 ```
-effective_coverage% = coverage% * (injection_rate% / 100)
+effective_coverage% = direct% + exported% * (injection_rate% / 100)
 ```
 
-The **injection rate** models net metering policies. At 100% (default), all surplus solar energy exported to the grid is credited 1:1. Lower values represent "injection taxes" where the utility credits only a fraction of exported energy.
+The **injection rate** models net metering policies: it is the credit the utility gives for energy **exported** to the grid. At 100% (default) every exported kWh is credited 1:1 and the effective coverage equals the coverage. Lower values represent "injection taxes". Energy the farm uses directly is not exported and is not taxed, so a coverage below 31.8% is unaffected by the rate. (Earlier versions multiplied the whole coverage by the rate, which also taxed the energy that never left the site.)
+
+No batteries are modelled: the grid carries the night, and the exported surplus pays for it at the injection rate.
 
 ### Solar CAPEX
 
 ```
-solar_capex = solar_kW_installed * cost_per_kW
+solar_capex          = solar_kW_installed * cost_per_kW
+solar_capex_in_total = solar_capex, or 0 when includeCommissioningInCapex is false
 ```
 
 Default: $1,200/kW. Commercial-scale solar installations typically range $800–$1,500/kW depending on location, ground conditions, and grid interconnection costs.
 
-By default (`includeCommissioningInCapex: false`) solar is treated as a separate project: `solar_capex` is reported but **not** rolled into the farm's total CAPEX (section 8). Only its maintenance enters OPEX.
+By default (`includeCommissioningInCapex: true`, and also when a config leaves the field out) the solar build is part of the farm's total CAPEX (section 8), so payback, NPV and IRR pay for the panels whose savings they count. Setting it to `false` is for a solar farm that is already built or is paid for outside this project: its savings and its maintenance still count and its cost does not, and the Projections tab says so next to the payback, IRR and NPV it affects. `solar_capex` is reported either way.
 
 ### Solar OPEX
 
@@ -319,11 +341,13 @@ monthly_solar_maintenance = (solar_capex * maintenance% / 100) / 12
 
 Default: 1% of CAPEX per year. Covers panel cleaning, inverter servicing, vegetation management, and minor repairs.
 
+The solar farm pays this rate and not the general maintenance rate on top: section 9 leaves `solar_capex_in_total` out of the base of `maintenance_cost`.
+
 **Limitations:**
-- No seasonal generation curve — solar is treated as a flat annual average.
-- No battery storage modeling.
+- No seasonal generation curve — solar is treated as a flat annual average, and the split between direct use and export uses one mean day.
+- No battery storage modeling: net metering is assumed, and where the utility gives no credit the exported share is simply lost.
 - No degradation of solar panels over time (real panels lose ~0.5%/year).
-- The 2x day/night factor is a rough global average. Equatorial sites need less, high-latitude sites need more.
+- The capacity factor is one number the user sets; it is not derived from the pinned site's irradiance.
 
 ---
 
@@ -394,7 +418,7 @@ total_capex = miner_hardware_cost
             + rack_cost
             + container_cost
             + cooling_cost            (legacy, currently $0)
-            + solar_capex             (only when includeCommissioningInCapex)
+            + solar_capex_in_total    (solar_capex, unless includeCommissioningInCapex is false)
             + deployment_labor
             + cables_and_breakers
             + dry_cooler_capex
@@ -412,7 +436,7 @@ Twelve line items. All are deterministic given the input configuration.
 
 ```
 electricity_cost  = grid_kWh * price_per_kWh * (1 + tax_adder% / 100)
-maintenance_cost  = (total_capex * maintenance_opex% / 100) / 12
+maintenance_cost  = ((total_capex - solar_capex_in_total) * maintenance_opex% / 100) / 12
 solar_maintenance = (solar_capex * solar_maintenance% / 100) / 12
 labor_maintenance = monthly_maintenance_hours * hourly_rate
 
@@ -426,7 +450,7 @@ grid_kWh = monthly_kWh * (1 - effective_solar_coverage / 100)      (monthly_kWh 
 
 In the forecast, **only electricity inflates** (section 13); maintenance, solar maintenance and maintenance labor stay flat.
 
-**Note:** The `maintenance_cost` (default 5% of CAPEX/year) is a catch-all for equipment repairs, replacement parts, insurance, and facility overhead. It does NOT include electricity or labor, which are calculated separately.
+**Note:** The `maintenance_cost` (default 5% of CAPEX/year) is a catch-all for equipment repairs, replacement parts, insurance, and facility overhead. It does NOT include electricity or labor, which are calculated separately. The solar farm is left out of its base because it has its own rate; before that it was charged both whenever it was part of CAPEX.
 
 ### Worked example: Industrial preset (P1.9)
 
@@ -718,7 +742,8 @@ First-party and external traffic use separate buckets. Over the limit the respon
 | Network growth is exponential | Default: trailing 12 months, clamped 0–60% (10% if unavailable) | Highly uncertain beyond 2 years |
 | BTC price | User-chosen scenario (flat / growth / target) | Dominant uncertainty; compare scenarios |
 | Air density at sea level | 1.2 kg/m^3 | 15% error at 1,500m altitude |
-| Solar: 2x capacity for 24/7 offset | Global average | Latitude-dependent; could be 1.5x–3x |
+| Solar capacity factor | 20% unless set | 17.4% world average for new plants, 24% US fleet; sizes the field, its area and its cost in inverse proportion |
+| Solar mean day | Half sine over 12 h | Decides how much is used directly and how much is exported; clouds and trackers change the shape |
 | Pool revenue = expected value | PPS equivalent | PPLNS farms see higher variance |
 | Copper cable weight at AWG 6 | 4 kg/100m | Simplified; depends on insulation type |
 
@@ -730,7 +755,7 @@ First-party and external traffic use separate buckets. Over the limit the respon
 - **Difficulty adjustment mechanics** — Real Bitcoin difficulty adjusts every 2,016 blocks based on actual block times. The forecast uses smooth exponential hashrate growth instead, and blocks per month stay at 4,383.
 - **Fee dynamics** — Fees per block are held at today's average (or the user's value) for the whole forecast.
 - **Per-model degradation curves** — The forecast applies one annual rate to the whole fleet (`asicDegradationPercent`). The catalog's `degradation_year1/2/3plus` fields are not such curves: every row carries the same unsourced placeholder (2, 5 and 8 %), and no calculation reads them. They are deprecated and stay in the catalog and the API only so existing clients keep working.
-- **Battery storage** — Solar + battery could shift more consumption off-grid.
+- **Battery storage** — Solar + battery could shift more consumption off-grid. The solar model assumes net metering: the surplus is exported by day and credited at the injection rate.
 - **Seasonal temperature variation** — The climate model uses annual max temperature. A monthly temperature profile would more accurately size cooling.
 - **Three-phase power distribution** — All current calculations assume single-phase 220V.
 - **Miner-specific noise levels** — A flat 75 dB is used regardless of model.

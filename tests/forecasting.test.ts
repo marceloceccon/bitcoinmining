@@ -840,3 +840,31 @@ describe('Deprecated per-miner degradation fields', () => {
     expect(generateForecast(config, makeParams({ asicDegradationPercent: 20 }), MARKET, NOW).summary.totalBtcMined).toBeLessThan(base.summary.totalBtcMined);
   });
 });
+
+describe('Solar in the forecast', () => {
+  const withSolar = (includeCommissioningInCapex?: boolean): FarmConfig => {
+    const base = makeFarmConfig(100);
+    return { ...base, solar: { ...base.solar, coveragePercent: 50, injectionRatePercent: 100, includeCommissioningInCapex: includeCommissioningInCapex as boolean } };
+  };
+
+  it('pays for the panels whose savings it counts, also when the config does not say', async () => {
+    const { calculateSolarCapex } = await import('@/lib/calculations');
+    const solarCapex = calculateSolarCapex(withSolar(true));
+    expect(solarCapex).toBeGreaterThan(0);
+    const included = generateForecast(withSolar(true), makeParams(), MARKET, NOW);
+    const unset = generateForecast(withSolar(undefined), makeParams(), MARKET, NOW);
+    const excluded = generateForecast(withSolar(false), makeParams(), MARKET, NOW);
+    expect(unset.totalCapex).toBe(included.totalCapex);
+    expect(included.totalCapex - excluded.totalCapex).toBeCloseTo(solarCapex, 6);
+    // The farm costs the same to run either way, so the two differ by the build cost and nothing else.
+    expect(excluded.summary.totalCosts).toBeCloseTo(included.summary.totalCosts, 6);
+    expect(excluded.summary.npv - included.summary.npv).toBeCloseTo(solarCapex, 2);
+    expect(included.summary.roiPercent).toBeLessThan(excluded.summary.roiPercent);
+  });
+
+  it('lowers the grid bill by the coverage when every exported kWh is credited', () => {
+    const none = generateForecast(makeFarmConfig(100), makeParams(), MARKET, NOW).periods[0].electricityCostUsd;
+    const half = generateForecast(withSolar(true), makeParams(), MARKET, NOW).periods[0].electricityCostUsd;
+    expect(half).toBeCloseTo(none / 2, 6);
+  });
+});

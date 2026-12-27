@@ -132,11 +132,20 @@ export interface SolarConfig {
   coveragePercent: number; // 0-100
   installationCostPerKw: number;
   maintenancePercentPerYear: number;
-  injectionRatePercent: number; // 0-100, how much of daytime injection is credited (100 = no tax)
+  /** 0-100: credit the utility gives for solar energy exported to the grid (100 = full credit). Energy the farm uses directly is not affected. */
+  injectionRatePercent: number;
   /**
-   * When true, the solar farm's build cost is rolled into the mining farm's
-   * totalCapex. When false (default), solar is treated as a separate project
-   * and only its maintenance OPEX affects monthly costs.
+   * Share of its rated power the solar field delivers averaged over the year,
+   * percent. Sizes the field: installed kW = covered kW / capacity factor.
+   * Optional so that older saved farms and API clients keep working; the
+   * engine uses 20 when it is absent.
+   */
+  capacityFactorPercent?: number;
+  /**
+   * True (default): the solar farm's build cost is part of the mining farm's
+   * totalCapex. False: the solar farm is paid for outside this project (it is
+   * already built, or financed separately); its savings and its maintenance
+   * still count, so payback, NPV and IRR then leave its cost out.
    */
   includeCommissioningInCapex: boolean;
 }
@@ -208,6 +217,8 @@ export interface FarmMetrics {
   containerCost: number;
   coolingCost: number;
   solarCapex: number;
+  /** The part of `solarCapex` inside `totalCapex`: all of it, or 0 when the config sets `includeCommissioningInCapex: false` */
+  solarCapexInTotal: number;
   laborCost: number;
   cablesAndBreakers: number;
   dryCoolerCapex: number;

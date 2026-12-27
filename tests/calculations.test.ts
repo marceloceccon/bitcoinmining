@@ -14,6 +14,11 @@ import {
   hasAircooledMiners,
   calculateCoolingCost,
   calculateSolarInstalledKw,
+  calculateMonthlyOpexBreakdown,
+  calculateSolarSplit,
+  calculateSolarCapexInTotal,
+  solarCapacityFactor,
+  DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT,
   calculateSolarPanelCount,
   calculateSolarAreaSqm,
   calculateSolarAreaSqft,
@@ -471,17 +476,37 @@ describe('Solar calculations', () => {
       expect(calculateSolarInstalledKw(solarConfig(0))).toBe(0);
     });
 
-    it('50% coverage → needs 2× oversize for day/night averaging', () => {
+    it('50% coverage at the default 20% capacity factor → 2.5× the farm\'s power installed', () => {
       // 10 miners × 3510 W × 1.05 parasitic = 36.855 kW
-      // 50% coverage → 18.4275 kW × 2 = 36.855 kW installed
+      // 50% coverage → 18.4275 kW on average → ÷ 0.20 = 92.1375 kW of panels
       const result = calculateSolarInstalledKw(solarConfig(50));
-      expect(result).toBeCloseTo(36.855, 2);
+      expect(result).toBeCloseTo(92.1375, 3);
+      expect(result).toBeCloseTo(calculateTotalPower(solarConfig(50)) * 2.5, 6);
     });
 
-    it('100% coverage → 4× total power installed (2× for day/night)', () => {
+    it('installed kW = covered kW ÷ capacity factor', () => {
+      const withFactor = (capacityFactorPercent: number) => {
+        const config = solarConfig(100);
+        return calculateSolarInstalledKw({ ...config, solar: { ...config.solar, capacityFactorPercent } });
+      };
       const totalPower = calculateTotalPower(solarConfig(100));
-      const installed = calculateSolarInstalledKw(solarConfig(100));
-      expect(installed).toBeCloseTo(totalPower * 2, 2);
+      expect(withFactor(25)).toBeCloseTo(totalPower / 0.25, 6);
+      expect(withFactor(17.4)).toBeCloseTo(totalPower / 0.174, 6);
+      // A better site needs fewer panels for the same energy
+      expect(withFactor(30)).toBeLessThan(withFactor(20));
+    });
+
+    it('a config without a capacity factor uses 20%, and a value no plant reaches is held to 5–40%', () => {
+      const config = solarConfig(100);
+      const totalPower = calculateTotalPower(config);
+      expect(config.solar.capacityFactorPercent).toBeUndefined();
+      expect(DEFAULT_SOLAR_CAPACITY_FACTOR_PERCENT).toBe(20);
+      expect(solarCapacityFactor(config)).toBe(0.2);
+      const at = (capacityFactorPercent: number) => calculateSolarInstalledKw({ ...config, solar: { ...config.solar, capacityFactorPercent } });
+      expect(at(0)).toBeCloseTo(totalPower / 0.05, 6);
+      expect(at(-10)).toBeCloseTo(totalPower / 0.05, 6);
+      expect(at(90)).toBeCloseTo(totalPower / 0.4, 6);
+      expect(at(Number.NaN)).toBeCloseTo(totalPower / 0.2, 6);
     });
   });
 
@@ -509,17 +534,62 @@ describe('Solar calculations', () => {
     });
   });
 
-  describe('calculateEffectiveSolarCoverage', () => {
-    it('50% coverage × 85% injection rate = 42.5%', () => {
-      expect(calculateEffectiveSolarCoverage(solarConfig(50, 85))).toBeCloseTo(42.5, 1);
+  describe('calculateSolarSplit: used directly against exported', () => {
+    it('nothing is exported while the midday peak stays under the farm\'s draw (coverage ≤ 1/π = 31.8%)', () => {
+      expect(calculateSolarSplit(solarConfig(0))).toEqual({ directPercent: 0, exportedPercent: 0 });
+      expect(calculateSolarSplit(solarConfig(20))).toEqual({ directPercent: 20, exportedPercent: 0 });
+      const edge = calculateSolarSplit(solarConfig(100 / Math.PI));
+      expect(edge.directPercent).toBeCloseTo(100 / Math.PI, 9);
+      expect(edge.exportedPercent).toBeCloseTo(0, 9);
     });
 
-    it('100% coverage × 100% injection = 100%', () => {
-      expect(calculateEffectiveSolarCoverage(solarConfig(100, 100))).toBeCloseTo(100, 1);
+    it('above that the excess is exported; direct plus exported is the coverage', () => {
+      for (const coverage of [35, 50, 75, 100]) {
+        const split = calculateSolarSplit(solarConfig(coverage));
+        expect(split.directPercent + split.exportedPercent).toBeCloseTo(coverage, 9);
+        expect(split.exportedPercent).toBeGreaterThan(0);
+        expect(split.directPercent).toBeLessThan(50);
+      }
+      // 50% coverage: peak = π/2 of the draw → 39.5% direct, 10.5% exported
+      expect(calculateSolarSplit(solarConfig(50)).directPercent).toBeCloseTo(39.474, 2);
+      // 100% coverage: 44.9% direct, 55.1% exported
+      expect(calculateSolarSplit(solarConfig(100)).directPercent).toBeCloseTo(44.890, 2);
     });
 
-    it('100% coverage × 0% injection = 0%', () => {
-      expect(calculateEffectiveSolarCoverage(solarConfig(100, 0))).toBeCloseTo(0, 1);
+    it('is continuous where exporting starts, and direct use never falls as coverage grows', () => {
+      let last = 0;
+      for (let coverage = 0; coverage <= 100; coverage += 0.5) {
+        const { directPercent } = calculateSolarSplit(solarConfig(coverage));
+        expect(directPercent).toBeGreaterThanOrEqual(last - 1e-9);
+        expect(directPercent - last).toBeLessThan(0.51);
+        last = directPercent;
+      }
+    });
+  });
+
+  describe('calculateEffectiveSolarCoverage: the injection rate applies to exported energy only', () => {
+    it('at 100% injection the whole coverage counts', () => {
+      expect(calculateEffectiveSolarCoverage(solarConfig(50, 100))).toBeCloseTo(50, 9);
+      expect(calculateEffectiveSolarCoverage(solarConfig(100, 100))).toBeCloseTo(100, 9);
+    });
+
+    it('a coverage the farm uses entirely by itself is not taxed at all', () => {
+      expect(calculateEffectiveSolarCoverage(solarConfig(25, 0))).toBeCloseTo(25, 9);
+      expect(calculateEffectiveSolarCoverage(solarConfig(25, 85))).toBeCloseTo(25, 9);
+    });
+
+    it('50% coverage at 85% injection: 39.47% direct + 10.53% × 0.85 = 48.42%', () => {
+      expect(calculateEffectiveSolarCoverage(solarConfig(50, 85))).toBeCloseTo(48.42, 2);
+    });
+
+    it('100% coverage at 0% injection: only the 44.9% used directly counts', () => {
+      expect(calculateEffectiveSolarCoverage(solarConfig(100, 0))).toBeCloseTo(44.89, 2);
+    });
+
+    it('the grid bill follows it', () => {
+      const config = solarConfig(100, 0);
+      const none = calculateMonthlyOpexBreakdown(solarConfig(0), 0).electricity;
+      expect(calculateMonthlyOpexBreakdown(config, 0).electricity).toBeCloseTo(none * (1 - 0.4489), 0);
     });
   });
 
@@ -894,6 +964,34 @@ describe('calculateFarmMetrics', () => {
       m.containerCost + m.coolingCost + m.laborCost + m.cablesAndBreakers +
       m.dryCoolerCapex + m.airFanCapex + m.importTaxCapex;
     expect(m.totalCapex).toBeCloseTo(totalExcludingSolar, 2);
+  });
+
+  it('a config that does not say is included: solar savings cannot be taken without the cost by leaving the field out', () => {
+    const config = withMiners(S21_PRO, 10, {
+      solar: { coveragePercent: 100, installationCostPerKw: 1200, maintenancePercentPerYear: 1.5, injectionRatePercent: 100 } as FarmConfig['solar'],
+    });
+    const m = calculateFarmMetrics(config);
+    expect(m.solarCapex).toBeGreaterThan(0);
+    expect(m.solarCapexInTotal).toBe(m.solarCapex);
+    expect(calculateSolarCapexInTotal(config)).toBe(m.solarCapex);
+    const excluded = calculateFarmMetrics({ ...config, solar: { ...config.solar, includeCommissioningInCapex: false } });
+    expect(excluded.solarCapexInTotal).toBe(0);
+    expect(m.totalCapex - excluded.totalCapex).toBeCloseTo(m.solarCapex, 6);
+  });
+
+  it('the solar farm pays its own maintenance rate, not the general one on top', () => {
+    const solar = { coveragePercent: 100, installationCostPerKw: 1200, maintenancePercentPerYear: 1.5, injectionRatePercent: 100 };
+    const included = withMiners(S21_PRO, 10, { solar: { ...solar, includeCommissioningInCapex: true } });
+    const excluded = withMiners(S21_PRO, 10, { solar: { ...solar, includeCommissioningInCapex: false } });
+    const on = calculateFarmMetrics(included);
+    const off = calculateFarmMetrics(excluded);
+    const onOpex = calculateMonthlyOpexBreakdown(included, on.totalCapex);
+    const offOpex = calculateMonthlyOpexBreakdown(excluded, off.totalCapex);
+    // Whether the solar build sits in CAPEX changes what the project costs, not what it costs to run
+    expect(onOpex.maintenance).toBeCloseTo(offOpex.maintenance, 6);
+    expect(onOpex.maintenance).toBeCloseTo(((on.totalCapex - on.solarCapex) * 0.05) / 12, 6);
+    expect(onOpex.solarMaintenance).toBeCloseTo((on.solarCapex * 0.015) / 12, 6);
+    expect(on.monthlyOpex).toBeCloseTo(off.monthlyOpex, 6);
   });
 
   it('solar CAPEX IS INCLUDED in totalCapex when includeCommissioningInCapex is true', () => {

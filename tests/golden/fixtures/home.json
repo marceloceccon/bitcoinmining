@@ -43,7 +43,8 @@
         "installationCostPerKw": 1200,
         "maintenancePercentPerYear": 1,
         "injectionRatePercent": 100,
-        "includeCommissioningInCapex": false
+        "capacityFactorPercent": 20,
+        "includeCommissioningInCapex": true
       },
       "regional": {
         "region": "CUSTOM",
@@ -129,6 +130,7 @@
     "airFanPowerKw": 1.5,
     "minerCost": 1400,
     "importTaxCapex": 240,
+    "solarCapexInTotal": 0,
     "totalCapex": 2856.9,
     "monthlyOpex": 76.1037425,
     "monthlySolarMaintenance": 0,

@@ -74,6 +74,8 @@ type CalculateBody = {
     maintenancePercentPerYear: number;
     /** Grid injection credit rate — 100 means full credit, 0 means no credit (0-100) */
     injectionRatePercent: number;
+    capacityFactorPercent?: number; // Share of its rated power the solar field delivers averaged over the year, percent (default 20, held to 5-40). Sizes the field: installed kW = covered kW / capacity factor.
+    includeCommissioningInCapex?: boolean; // Default true: the solar build is part of totalCapex. Send false only for a solar farm paid for outside this project; its savings still count, so payback, NPV and IRR then leave its cost out.
   };
   /** Regional electricity and tax settings */
   regional: {
@@ -207,7 +209,8 @@ type FarmMetricsResponse = {
   /** Cooling infrastructure cost (USD) */
   coolingCost: number;
   /** Solar panel system CAPEX (USD) */
-  solarCapex: number;
+  solarCapex: number; // Solar farm build cost (USD): installed kW x cost per kW. Reported whether or not it is inside totalCapex.
+  solarCapexInTotal: number; // The part of solarCapex inside totalCapex (USD): all of it, or 0 when solar.includeCommissioningInCapex is false
   /** Total deployment labor cost (USD) */
   laborCost: number;
   /** Total cables and breakers cost (USD) */

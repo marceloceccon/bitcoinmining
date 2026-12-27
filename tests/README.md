@@ -11,7 +11,7 @@ Comprehensive test suite for the MineForge Bitcoin Mining Farm Calculator. Tests
 - **Ventilation airflow**: Required m³/h and CFM for a given heat load and temperature delta
 - **Electrical sizing**: Transformer kVA with 20% safety margin, amperage at 220V, cable gauge selection with copper weight modeling
 - **Infrastructure costs**: Rack units ($700 per 50 miners), container shells ($6,000 per 250 miners), labor hours for deployment
-- **Solar farm sizing**: Panel count, installed kW (2× oversize for day/night), area (m²/sqft), injection rate tax, maintenance OPEX
+- **Solar farm sizing**: Installed kW (covered kW ÷ capacity factor, 20% by default), panel count, area (m²/sqft), the split between energy used directly and exported (half-sine mean day), the injection rate applied to the exported part only, maintenance OPEX, and the solar build counted in total CAPEX unless the config sets it as paid for elsewhere
 - **Cooling equipment**: Dry cooler CAPEX (hardware + plumbing + labor), air fan power draw (reported, not added to total power) and CAPEX
 - **Import taxes**: Per-component tax rates applied to hardware categories
 - **Full integration**: `calculateFarmMetrics` end-to-end with realistic 100-miner scenarios
@@ -151,7 +151,7 @@ Every forecast gets an injected `MarketSnapshot` and clock (never constants or t
 ### Financial
 
 - **CAPEX breakdown**: Miners + transformer + cabling + racks/containers + cooling equipment + solar installation (only when opted in) + deployment labor + cables/breakers per miner + import taxes.
-- **OPEX breakdown**: Grid electricity (after solar offset and injection rate tax) + equipment maintenance (% of CAPEX / 12) + solar panel maintenance + maintenance labor hours. Only electricity inflates in the forecast.
+- **OPEX breakdown**: Grid electricity (after solar offset and injection rate tax) + equipment maintenance (% of CAPEX without the solar farm / 12) + solar panel maintenance + maintenance labor hours. Only electricity inflates in the forecast.
 - **Break-even analysis**:
   - OPEX break-even: `totalOPEX / totalBtcMined` — the BTC price at which mining revenue covers operating costs.
   - Full break-even: `(totalOPEX + totalCAPEX) / totalBtcMined` — includes initial investment recovery.

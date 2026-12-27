@@ -108,7 +108,11 @@ export default function MetricsDashboard() {
     { label: isContainerSetup ? "Steel Racks (inside containers)" : "Steel Racks", value: metrics.rackCost },
     ...(metrics.containerCost > 0 ? [{ label: "Container Shells", value: metrics.containerCost }] : []),
     ...(metrics.coolingCost > 0 ? [{ label: "Cooling", value: metrics.coolingCost }] : []),
-    { label: "Solar (if any)", value: metrics.solarCapex },
+    ...(metrics.solarCapex > 0
+      ? [metrics.solarCapexInTotal > 0
+          ? { label: "Solar Farm", value: metrics.solarCapexInTotal }
+          : { label: `Solar Farm (${formatUsd(metrics.solarCapex)}, paid for outside this project)`, value: 0 }]
+      : []),
     { label: "Deployment Labor", value: metrics.laborCost },
     { label: "Cables & Breakers", value: metrics.cablesAndBreakers },
     ...(metrics.dryCoolerCapex > 0 ? [{ label: "Dry Coolers", value: metrics.dryCoolerCapex }] : []),

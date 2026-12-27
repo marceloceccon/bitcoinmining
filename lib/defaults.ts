@@ -21,7 +21,8 @@ export const defaultConfig: FarmConfig = {
     installationCostPerKw: 1200,
     maintenancePercentPerYear: 1,
     injectionRatePercent: 100,
-    includeCommissioningInCapex: false,
+    capacityFactorPercent: 20,
+    includeCommissioningInCapex: true,
   },
   regional: {
     region: "CUSTOM",

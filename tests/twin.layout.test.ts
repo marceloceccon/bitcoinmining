@@ -232,9 +232,10 @@ describe('layoutSite: what does not fit is drawn and flagged', () => {
     const immersion = lay(farm([['s23-imm', 20]], 'containers'));
     expect(ids(immersion)).toEqual(expect.arrayContaining(['immersion-tanks', 'dimensions-borrowed']));
     const solar = lay(farm([['s21-xp', 100]], 'containers', null, { solar: { ...defaultConfig.solar, coveragePercent: 50 } }));
-    expect(solar.solar).toMatchObject({ panels: 957, perRow: 76, rows: 13 });
-    expect(solar.solar!.areaM2).toBeCloseTo(3827.25, 1);
-    expect(solar.solar!.rowPitch * solar.solar!.colPitch * 957).toBeCloseTo(3827.25, 1);
+    // 382.725 kW × 50% ÷ 20% capacity factor = 956.8 kW of panels: 2,393 modules on 9,568 m²
+    expect(solar.solar).toMatchObject({ panels: 2393, perRow: 120, rows: 20 });
+    expect(solar.solar!.areaM2).toBeCloseTo(9568.125, 1);
+    expect(solar.solar!.rowPitch * solar.solar!.colPitch * 2393).toBeCloseTo(9568.125, 1);
     // Behind the pad, clear of it.
     expect(solar.solar!.center[2] + solar.solar!.size[2] / 2).toBeLessThan(solar.bounds.min[2]);
     expect(solar.findings.find((f) => f.id === 'solar-area')?.title).toMatch(/× the size of the farm itself$/);

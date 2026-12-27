@@ -189,14 +189,15 @@ describe('store: basic invariants', () => {
     expect(useFarmStore.getState().config.regional.taxAdderPercent).toBe(0);
   });
 
-  it('default config has solar.includeCommissioningInCapex: false', () => {
-    expect(useFarmStore.getState().config.solar.includeCommissioningInCapex).toBe(false);
+  it('default config counts the solar build in CAPEX and sizes it at a 20% capacity factor', () => {
+    expect(useFarmStore.getState().config.solar.includeCommissioningInCapex).toBe(true);
+    expect(useFarmStore.getState().config.solar.capacityFactorPercent).toBe(20);
   });
 
   it('updateSolar can toggle includeCommissioningInCapex without losing other solar fields', () => {
-    useFarmStore.getState().updateSolar({ includeCommissioningInCapex: true });
+    useFarmStore.getState().updateSolar({ includeCommissioningInCapex: false });
     const s = useFarmStore.getState().config.solar;
-    expect(s.includeCommissioningInCapex).toBe(true);
+    expect(s.includeCommissioningInCapex).toBe(false);
     expect(s.coveragePercent).toBe(0); // preserved from default
     expect(s.installationCostPerKw).toBe(1200);
   });

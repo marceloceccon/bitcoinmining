@@ -270,6 +270,16 @@
               "injectionRatePercent": {
                 "type": "number",
                 "nullable": false
+              },
+              "capacityFactorPercent": {
+                "type": "number",
+                "description": "Share of its rated power the solar field delivers averaged over the year, percent (default 20, held to 5-40). Sizes the field: installed kW = covered kW / capacity factor.",
+                "nullable": true
+              },
+              "includeCommissioningInCapex": {
+                "type": "boolean",
+                "description": "Default true: the solar build is part of totalCapex. Send false only for a solar farm paid for outside this project; its savings still count, so payback, NPV and IRR then leave its cost out.",
+                "nullable": true
               }
             },
             "required": [
@@ -663,7 +673,11 @@
           },
           "solarCapex": {
             "type": "number",
-            "description": "* Total deployment labor cost (USD)"
+            "description": "Solar farm build cost (USD): installed kW x cost per kW. Reported whether or not it is inside totalCapex."
+          },
+          "solarCapexInTotal": {
+            "type": "number",
+            "description": "The part of solarCapex inside totalCapex (USD): all of it, or 0 when solar.includeCommissioningInCapex is false"
           },
           "laborCost": {
             "type": "number",
@@ -724,6 +738,7 @@
           "containerCost",
           "coolingCost",
           "solarCapex",
+          "solarCapexInTotal",
           "laborCost",
           "cablesAndBreakers",
           "dryCoolerCapex",
@@ -797,7 +812,11 @@
               },
               "solarCapex": {
                 "type": "number",
-                "description": "* Total deployment labor cost (USD)"
+                "description": "Solar farm build cost (USD): installed kW x cost per kW. Reported whether or not it is inside totalCapex."
+              },
+              "solarCapexInTotal": {
+                "type": "number",
+                "description": "The part of solarCapex inside totalCapex (USD): all of it, or 0 when solar.includeCommissioningInCapex is false"
               },
               "laborCost": {
                 "type": "number",
@@ -858,6 +877,7 @@
               "containerCost",
               "coolingCost",
               "solarCapex",
+              "solarCapexInTotal",
               "laborCost",
               "cablesAndBreakers",
               "dryCoolerCapex",
