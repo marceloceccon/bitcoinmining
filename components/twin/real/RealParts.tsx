@@ -34,6 +34,7 @@ import { type Finish, useFinish } from "../shapes/finish";
 import { FENCE_ROLES, fenceRailsGeometry } from "../shapes/plant";
 import SiteShapes, { useInstances } from "../shapes/SiteShapes";
 import { chainLink, concreteSurface, contactShade, earthSurface, gravelSurface, type Surface } from "./textures";
+import YardProps from "./YardProps";
 
 const Q = new Quaternion();
 const P = new Vector3();
@@ -437,6 +438,7 @@ export function RealSite({ layout, model, cutaway, still }: RealSiteProps) {
       <ContactShade items={parts.standing} />
       <SiteShapes layout={layout} model={model} finish={finish} cutaway={cutaway} ghost={GHOST} still={still} onSeen={setSeen} />
       <Fence fence={fence} finish={finish} />
+      <YardProps layout={layout} />
       {parts.containers.length > 0 && <InteriorLamp unit={parts.containers[0]} on={seen} still={still} />}
     </>
   );

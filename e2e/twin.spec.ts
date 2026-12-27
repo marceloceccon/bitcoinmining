@@ -337,6 +337,38 @@ test.describe('with a graphics card', () => {
       expect(errors).toEqual([]);
     });
 
+    test('/farm fetches its yard props from this site, and only for the detailed look', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+      test.setTimeout(90_000);
+      const errors = collectErrors(page);
+      const props: string[] = [];
+      const external: string[] = [];
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        if (url.pathname.startsWith('/twin/props/')) props.push(`${url.hostname}${url.pathname}`);
+        if (url.hostname !== 'localhost' && !['data:', 'blob:'].includes(url.protocol) && !IGNORED_ERRORS.some((re) => re.test(request.url()))) external.push(request.url());
+      });
+      await asGraphicsCard(page);
+      // The plain drawing has no props, so it fetches none.
+      await page.goto('/farm?t=14&look=flat');
+      await expect(page.getByTestId('farm-canvas').locator('canvas')).toBeVisible({ timeout: 30_000 });
+      await page.waitForLoadState('networkidle');
+      expect(props).toEqual([]);
+      // The detailed look fetches each model once, from this site, and nothing from anywhere else.
+      await page.goto('/farm?t=14');
+      await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+      await expect.poll(() => [...new Set(props)].sort(), { timeout: 30_000 }).toEqual([
+        'localhost/twin/props/barrier_fence_metal_a02.glb',
+        'localhost/twin/props/crate_plywood_a04.glb',
+        'localhost/twin/props/pallet_a01.glb',
+      ]);
+      await page.waitForLoadState('networkidle');
+      await page.waitForTimeout(1500);
+      expect(props).toHaveLength(3);
+      expect(external).toEqual([]);
+      expect(errors).toEqual([]);
+    });
+
     test('/farm draws the thermal, airflow and power views the same whichever look the site view has', async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
       test.setTimeout(180_000);

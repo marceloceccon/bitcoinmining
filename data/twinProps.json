@@ -1,0 +1,50 @@
+[
+  {
+    "id": "pallet",
+    "asset": "pallet_a01",
+    "name": "Wooden pallet",
+    "file": "/twin/props/pallet_a01.glb",
+    "bounds_m": { "min": [-0.6021, 0, -0.4002], "max": [0.6021, 0.2086, 0.4002] },
+    "triangles": 2052,
+    "author": "NVIDIA",
+    "collection": "SimReady assets",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/pallet_a01",
+    "converted_copy": "https://huggingface.co/datasets/codepawl/simready-glb/blob/main/engine/pallet_a01/pallet_a01.glb",
+    "changes": "Converted from USD to glTF by codepawl/simready-glb (CC BY 4.0; engine variant), which removed duplicate and helper geometry and reduced the textures to 1024 px. Here: textures resized from 1024 to 512 px and re-encoded as JPEG; the physics extension data removed.",
+    "retrieved": "2026-12-27"
+  },
+  {
+    "id": "crate",
+    "asset": "crate_plywood_a04",
+    "name": "Plywood crate",
+    "file": "/twin/props/crate_plywood_a04.glb",
+    "bounds_m": { "min": [-0.6076, 0, -0.6095], "max": [0.6076, 0.4723, 0.6095] },
+    "triangles": 3542,
+    "author": "NVIDIA",
+    "collection": "SimReady assets",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/crate_plywood_a04",
+    "converted_copy": "https://huggingface.co/datasets/codepawl/simready-glb/blob/main/engine/crate_plywood_a04/crate_plywood_a04.glb",
+    "changes": "Converted from USD to glTF by codepawl/simready-glb (CC BY 4.0; engine variant), which removed duplicate and helper geometry and reduced the textures to 1024 px. Here: textures resized from 1024 to 512 px and re-encoded as JPEG; the physics extension data removed.",
+    "retrieved": "2026-12-27"
+  },
+  {
+    "id": "barrier",
+    "asset": "barrier_fence_metal_a02",
+    "name": "Steel guard rail",
+    "file": "/twin/props/barrier_fence_metal_a02.glb",
+    "bounds_m": { "min": [-0.1149, 0, -0.115], "max": [1.1149, 1.0719, 0.115] },
+    "triangles": 3388,
+    "author": "NVIDIA",
+    "collection": "SimReady assets",
+    "license": "CC BY 4.0",
+    "license_url": "https://creativecommons.org/licenses/by/4.0/",
+    "source": "https://huggingface.co/datasets/nvidia/simready-assets/tree/main/barrier_fence_metal_a02",
+    "converted_copy": "https://huggingface.co/datasets/codepawl/simready-glb/blob/main/engine/barrier_fence_metal_a02/barrier_fence_metal_a02.glb",
+    "changes": "Converted from USD to glTF by codepawl/simready-glb (CC BY 4.0; engine variant), which removed duplicate and helper geometry and reduced the textures to 1024 px. Here: textures resized from 1024 to 512 px and re-encoded as JPEG; the physics extension data removed.",
+    "retrieved": "2026-12-27"
+  }
+]

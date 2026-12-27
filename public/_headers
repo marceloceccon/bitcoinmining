@@ -12,6 +12,10 @@
 /llms.txt
   Content-Type: text/plain; charset=utf-8
 
+# The 3D farm's yard props (third-party models, see data/twinProps.json) keep their URLs between builds too.
+/twin/props/*
+  Cache-Control: public, max-age=86400
+
 # Icons and the schema screenshot keep their URLs between builds, so a day rather than forever.
 /favicon.ico
   Cache-Control: public, max-age=86400
