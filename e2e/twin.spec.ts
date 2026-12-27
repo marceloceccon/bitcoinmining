@@ -64,6 +64,20 @@ test.beforeEach(async ({ page }) => {
 
 const readout = (page: Page) => page.getByRole('region', { name: 'Engineering readout' });
 
+/**
+ * What one frame of the detailed look may cost, per preset, seen from the overview with the containers closed.
+ * Counts, not speed: this environment has no graphics card to time. The limits are about one and a half times
+ * what was counted when they were set (44 to 53 draw calls; 22,000, 29,000, 32,000 and 83,000 triangles), so
+ * they leave room for detail and stop a change that draws each object by itself, or draws what stands behind
+ * closed walls. The miners' own budget, for farms of any size, is in tests/twin.models.test.ts.
+ */
+const FRAME_BUDGET: Record<string, { drawCalls: number; triangles: number }> = {
+  'Home Miner': { drawCalls: 90, triangles: 35_000 },
+  'Garage Setup': { drawCalls: 90, triangles: 45_000 },
+  'Small Farm': { drawCalls: 90, triangles: 50_000 },
+  Industrial: { drawCalls: 90, triangles: 125_000 },
+};
+
 test('homepage without WebGL keeps the schematic and still shows the to-scale check', async ({ page }) => {
   const errors = collectErrors(page);
   await withoutWebgl(page);
@@ -296,6 +310,35 @@ test.describe('with a graphics card', () => {
           { message: 'frames keep coming', timeout: 60_000 },
         )
         .toBe(true);
+      expect(errors).toEqual([]);
+    });
+
+    test('/farm in the detailed look keeps each preset inside its frame budget', async ({ page }, testInfo) => {
+      test.skip(testInfo.project.name !== 'desktop', 'the 3D look does not follow the page theme, and small screens keep the plain drawing: one project is enough');
+      test.setTimeout(240_000);
+      const errors = collectErrors(page);
+      await asGraphicsCard(page);
+      await page.goto('/farm?t=14');
+      const canvas = page.getByTestId('farm-canvas').locator('canvas');
+      await expect(canvas).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('button', { name: 'Cutaway' })).toHaveAttribute('aria-pressed', 'false', { timeout: 30_000 });
+      await page.getByRole('button', { name: 'Orbit' }).click();
+      // The canvas reports a frame's cost every twentieth frame. The second report after a change is a frame of
+      // the farm now on screen with its shadows already drawn: the frame that repeats, and so the one that sets the pace.
+      const steadyFrame = async () => {
+        for (let report = 0; report < 2; report += 1) {
+          await canvas.evaluate((element) => element.removeAttribute('data-draw-calls'));
+          await expect(canvas).toHaveAttribute('data-draw-calls', /^\d+$/, { timeout: 60_000 });
+        }
+        return { drawCalls: Number(await canvas.getAttribute('data-draw-calls')), triangles: Number(await canvas.getAttribute('data-triangles')) };
+      };
+      for (const [preset, budget] of Object.entries(FRAME_BUDGET)) {
+        await page.getByRole('button', { name: preset, exact: true }).click();
+        const frame = await steadyFrame();
+        testInfo.annotations.push({ type: 'frame cost', description: `${preset}: ${frame.drawCalls} draw calls, ${frame.triangles} triangles` });
+        expect(frame.drawCalls, `${preset}: draw calls`).toBeLessThanOrEqual(budget.drawCalls);
+        expect(frame.triangles, `${preset}: triangles`).toBeLessThanOrEqual(budget.triangles);
+      }
       expect(errors).toEqual([]);
     });
   });
